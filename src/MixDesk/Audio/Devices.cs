@@ -15,7 +15,34 @@ public static class Devices
 {
     public const string DefaultId = "default";
 
+    // Reading every endpoint's name opens its property store, which takes ~50 ms per device
+    // (a second for 18 playback devices with Voicemeeter installed). The lists are therefore cached
+    // and dropped only when Windows reports a device change.
+    static readonly object gate = new();
+    static List<DeviceInfo>? renderCache, captureCache;
+    static MMDeviceEnumerator? watcher;
+    static ChangeWatcher? watcherClient;
+
     public static List<DeviceInfo> List(DataFlow flow)
+    {
+        EnsureWatcher();
+        lock (gate)
+        {
+            var cached = flow == DataFlow.Render ? renderCache : captureCache;
+            if (cached != null) return cached.ToList();
+        }
+        var list = Enumerate(flow);
+        lock (gate)
+        {
+            if (flow == DataFlow.Render) renderCache = list; else captureCache = list;
+        }
+        return list.ToList();
+    }
+
+    /// <summary>Fills both caches in the background so the first dropdown opens instantly.</summary>
+    public static void Prefetch() => System.Threading.Tasks.Task.Run(() => { List(DataFlow.Render); List(DataFlow.Capture); });
+
+    static List<DeviceInfo> Enumerate(DataFlow flow)
     {
         var list = new List<DeviceInfo>();
         try
@@ -29,6 +56,41 @@ public static class Devices
         }
         catch { }
         return list.OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    public static void Invalidate()
+    {
+        lock (gate) { renderCache = null; captureCache = null; }
+    }
+
+    static void EnsureWatcher()
+    {
+        if (watcher != null) return;
+        lock (gate)
+        {
+            if (watcher != null) return;
+            try
+            {
+                var e = new MMDeviceEnumerator();
+                watcherClient = new ChangeWatcher();
+                e.RegisterEndpointNotificationCallback(watcherClient);
+                watcher = e;
+            }
+            catch { watcher = new MMDeviceEnumerator(); }
+        }
+    }
+
+    sealed class ChangeWatcher : NAudio.CoreAudioApi.Interfaces.IMMNotificationClient
+    {
+        public void OnDeviceStateChanged(string deviceId, DeviceState newState) => Invalidate();
+        public void OnDeviceAdded(string pwstrDeviceId) => Invalidate();
+        public void OnDeviceRemoved(string deviceId) => Invalidate();
+        public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId) { }
+        public void OnPropertyValueChanged(string pwstrDeviceId, NAudio.CoreAudioApi.PropertyKey key)
+        {
+            // only a renamed device matters (PKEY_Device_FriendlyName); volume and format changes fire here constantly
+            if (key.formatId == new Guid("a45c254e-df1c-4efd-8020-67d146a850e0") && key.propertyId == 14) Invalidate();
+        }
     }
 
     public static MMDevice? Resolve(MMDeviceEnumerator e, DataFlow flow, string id)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -47,6 +47,45 @@ public partial class App : Application
                 Shutdown(0);
             }
             catch { Shutdown(1); }
+            return;
+        }
+
+        // MixDesk.exe --perf out.txt [--compact]: times channel and page switches (layout + render), then exits
+        int perf = Array.IndexOf(args, "--perf");
+        if (perf >= 0 && perf + 1 < args.Length)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            MainVM.ReadOnly = true;
+            vm = new MainVM();
+            ConsoleWindow w = args.Contains("--compact") ? new CompactWindow(vm) : new MainWindow(vm) { Width = 1760, Height = 990 };
+            current = w; MainWindow = w; w.Show();
+            string file = args[perf + 1];
+            var pt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            pt.Tick += (_, _) =>
+            {
+                pt.Stop();
+                var sb = new System.Text.StringBuilder();
+                void Measure(string what, Action a)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    a();
+                    w.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                    sb.AppendLine($"{what,-40} {sw.Elapsed.TotalMilliseconds,8:0.0} ms");
+                }
+                foreach (var page in new[] { "channel", "sends", "overview", "outputs" })
+                    Measure("page " + page, () => vm.ScreenPage = page);
+                foreach (var page in new[] { "channel", "sends" })
+                {
+                    vm.ScreenPage = page;
+                    foreach (var c in vm.Channels) Measure($"{page}: select {c.Name}", () => vm.Selected = c);
+                }
+                Measure("channel: select MAIN bus", () => { vm.ScreenPage = "channel"; vm.Selected = vm.Buses[0]; });
+                Measure("sources dropdown refresh", () => vm.RefreshSources());
+                System.IO.File.WriteAllText(file, sb.ToString());
+                w.AllowClose = true; w.IsShot = true; w.Close();
+            };
+            pt.Start();
             return;
         }
 

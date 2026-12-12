@@ -62,7 +62,9 @@ public sealed class Fader : FrameworkElement
         return 10;
     }
 
-    const double CapH = 40, CapW = 30;
+    // longer caps give the finger more to push; the baked picture is stretched by CapStretch around its index line
+    const double CapStretch = 1.4;
+    const double CapH = 40 * CapStretch, CapW = 30;
     static readonly Brush SlotBrush = Gfx.Brush(255, 4, 5, 6);
     static readonly Pen SlotEdge = Gfx.Pen(Gfx.Brush(255, 40, 42, 46), 1);
     static readonly Brush ScaleBrush = Gfx.Brush(255, 150, 155, 162);
@@ -283,14 +285,14 @@ public sealed class Fader : FrameworkElement
         var sprite = Baked.Get(CapColor.R > CapColor.G * 2 && CapColor.R > 80 ? "fader-cap-red.png" : "fader-cap.png");
         if (sprite != null)
         {
-            var capRect = new Rect(cx - Baked.CapLineX, capY - Baked.CapLineY, Baked.CapImgW, Baked.CapImgH);
+            var capRect = new Rect(cx - Baked.CapLineX, capY - Baked.CapLineY * CapStretch, Baked.CapImgW, Baked.CapImgH * CapStretch);
             dc.DrawImage(sprite, capRect);
             // the lit track below lights the cap's front from underneath (rendered light map, tinted)
             var under = Baked.Get("light-cap-under.png");
             if (under != null && gc.A > 0 && motion.Shown > 0.002 && !backlit)
             {
                 double k = Dimmed ? 0.35 : 1.0;
-                dc.PushClip(new RectangleGeometry(new Rect(capRect.X, capRect.Y, capRect.Width, Baked.CapLineY + 23)));
+                dc.PushClip(new RectangleGeometry(new Rect(capRect.X, capRect.Y, capRect.Width, (Baked.CapLineY + 23) * CapStretch)));
                 dc.PushOpacityMask(new ImageBrush(under) { Stretch = Stretch.Fill });
                 dc.DrawRectangle(Gfx.Brush(Gfx.WithAlpha(Gfx.Mix(gc, Colors.White, 0.2), (byte)(150 * k))), null, capRect);
                 dc.Pop(); dc.Pop();
