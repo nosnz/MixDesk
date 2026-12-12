@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets\mixdesk.ico</ApplicationIcon>
+    <AssemblyName>MixDesk</AssemblyName>
+    <Product>MixDesk</Product>
+    <Version>1.0.0</Version>
+    <Company>MixDesk</Company>
+    <Description>MixDesk Digital Mixing Console</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <DefineConstants>$(DefineConstants);WPF</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\mixdesk.ico" />
+    <!-- console parts rendered offline with real light (godot/Bake.cs) -->
+    <Resource Include="Assets\baked\*.png" />
+    <Resource Include="Assets\mixdesk-compact.ico" />
+    <!-- loose copy for the "MixDesk Compact" shortcut and the taskbar relaunch icon -->
+    <None Include="Assets\mixdesk-compact.ico" Link="mixdesk-compact.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

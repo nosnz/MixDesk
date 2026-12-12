@@ -1,0 +1,405 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:MixDesk.Controls">
+
+    <!-- Matte console surface. Colour is reserved for LEDs, meters and scribble strips. -->
+    <FontFamily x:Key="ConsoleFont">Bahnschrift</FontFamily>
+
+    <SolidColorBrush x:Key="Text" Color="#D4D8DD"/>
+    <SolidColorBrush x:Key="TextDim" Color="#8E949B"/>
+    <SolidColorBrush x:Key="TextFaint" Color="#5E636A"/>
+    <SolidColorBrush x:Key="Silk" Color="#A9AEB4"/>
+    <SolidColorBrush x:Key="Accent" Color="#5AA9F0"/>
+    <SolidColorBrush x:Key="Line" Color="#34373C"/>
+
+    <SolidColorBrush x:Key="DeskBrush" Color="#050506"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#222428"/>
+    <SolidColorBrush x:Key="PanelEdge" Color="#2E3136"/>
+    <SolidColorBrush x:Key="StripBrush" Color="#1F2124"/>
+    <SolidColorBrush x:Key="ScreenBrush" Color="#0C0E11"/>
+    <SolidColorBrush x:Key="ScreenPanel" Color="#14171B"/>
+    <SolidColorBrush x:Key="ScreenLine" Color="#262A30"/>
+    <SolidColorBrush x:Key="LcdBrush" Color="#0A0C0E"/>
+
+    <!-- LED colours -->
+    <SolidColorBrush x:Key="LedRed" Color="#E5483F"/>
+    <SolidColorBrush x:Key="LedGreen" Color="#55C46A"/>
+    <SolidColorBrush x:Key="LedAmber" Color="#E8A33A"/>
+    <SolidColorBrush x:Key="LedBlue" Color="#5AA9F0"/>
+    <SolidColorBrush x:Key="LedWhite" Color="#E6E9EC"/>
+
+    <Style x:Key="Panel" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource PanelEdge}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+
+    <!-- silkscreen labels -->
+    <Style x:Key="SilkLabel" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="9.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource Silk}"/>
+    </Style>
+    <Style x:Key="SectionLabel" TargetType="TextBlock" BasedOn="{StaticResource SilkLabel}">
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Foreground" Value="#C4C8CD"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style x:Key="ScreenLabel" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="Foreground" Value="#7E858D"/>
+    </Style>
+
+    <Style x:Key="Lcd" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LcdBrush}"/>
+        <Setter Property="BorderBrush" Value="#000000"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Padding" Value="4,2"/>
+    </Style>
+
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="#202327"/>
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="BorderBrush" Value="#3A3E44"/>
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="Padding" Value="7,4"/>
+    </Style>
+
+    <!-- hardware key: flat rubber-ish cap, the LED is a short bar that lights in c:Led.Color -->
+    <!-- hardware key: translucent rubber cap in a cut-out; when on, the whole cap is backlit in c:Led.Color -->
+    <LinearGradientBrush x:Key="KeyCap" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#45494F" Offset="0"/>
+        <GradientStop Color="#34373C" Offset="0.12"/>
+        <GradientStop Color="#2B2E32" Offset="0.85"/>
+        <GradientStop Color="#222427" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="KeyGloss" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#55FFFFFF" Offset="0"/>
+        <GradientStop Color="#18FFFFFF" Offset="0.18"/>
+        <GradientStop Color="#00FFFFFF" Offset="0.5"/>
+        <GradientStop Color="#30000000" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="KeyHotspot" RadiusX="0.6" RadiusY="0.8">
+        <GradientStop Color="#50FFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </RadialGradientBrush>
+
+    <ControlTemplate x:Key="KeyTemplate" TargetType="ButtonBase">
+        <Grid>
+            <!-- cut-out in the panel -->
+            <Border CornerRadius="3.5" Background="#08090A" BorderBrush="#3C4046" BorderThickness="0,0,0,1"/>
+            <!-- lit: light thrown onto the panel around the key (rendered light map, tinted in the LED colour) -->
+            <Rectangle x:Name="halo" Margin="-8" Opacity="0.75" Visibility="Collapsed" IsHitTestVisible="False"
+                       Fill="{Binding (c:Led.Color), RelativeSource={RelativeSource TemplatedParent}}">
+                <Rectangle.OpacityMask>
+                    <ImageBrush ImageSource="pack://application:,,,/Assets/baked/light-key.png" Stretch="Fill"/>
+                </Rectangle.OpacityMask>
+            </Rectangle>
+            <!-- lit: light leaks out through the gap between cap and cut-out, a thin coloured ring -->
+            <Border x:Name="leak" CornerRadius="3.5" Margin="0.5" Opacity="0.3" Visibility="Collapsed" IsHitTestVisible="False"
+                    Background="{Binding (c:Led.Color), RelativeSource={RelativeSource TemplatedParent}}"/>
+            <!-- the key's own front wall, visible below the top face; the cap sinks into it when pressed -->
+            <Border x:Name="wall" CornerRadius="2.5" Margin="1.5,4,1.5,1" BorderBrush="#060708" BorderThickness="1">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#1E2023" Offset="0"/>
+                        <GradientStop Color="#141517" Offset="0.7"/>
+                        <GradientStop Color="#0B0C0D" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Grid x:Name="cap" Margin="1.5,1,1.5,4">
+                <Border x:Name="body" CornerRadius="2.5" Background="{StaticResource KeyCap}" BorderBrush="#0E0F11" BorderThickness="1"/>
+                <!-- worn: the middle of the cap is rubbed shiny by fingers -->
+                <Border CornerRadius="2.5" Margin="3,2" IsHitTestVisible="False">
+                    <Border.Background>
+                        <RadialGradientBrush RadiusX="0.5" RadiusY="0.6">
+                            <GradientStop Color="#16FFFFFF" Offset="0"/>
+                            <GradientStop Color="#06FFFFFF" Offset="0.6"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Border.Background>
+                </Border>
+                <!-- backlight at idle level: the key colour glimmers through the rubber when off -->
+                <Border x:Name="dim" CornerRadius="2.5" Margin="1" Opacity="0.13" IsHitTestVisible="False"
+                        Background="{Binding (c:Led.Color), RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Border x:Name="lit" CornerRadius="2.5" Opacity="0" BorderBrush="#40000000" BorderThickness="1"
+                        Background="{Binding (c:Led.Color), RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Border x:Name="hot" CornerRadius="2.5" Opacity="0" Background="{StaticResource KeyHotspot}"/>
+                <!-- a backlit translucent cap glows most in the middle and falls off toward its edges -->
+                <Border x:Name="litEdge" CornerRadius="2.5" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Border.Background>
+                        <RadialGradientBrush RadiusX="0.62" RadiusY="0.75">
+                            <GradientStop Color="#00000000" Offset="0.45"/>
+                            <GradientStop Color="#40000000" Offset="0.85"/>
+                            <GradientStop Color="#70000000" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="2.5" Background="{StaticResource KeyGloss}" Margin="1"/>
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,2,1"/>
+            </Grid>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="body" Property="BorderBrush" Value="#5A5F66"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="cap" Property="Margin" Value="1.5,2.5,1.5,2.5"/>
+            </Trigger>
+            <Trigger Property="c:Led.On" Value="True">
+                <Setter TargetName="lit" Property="Opacity" Value="1"/>
+                <Setter TargetName="hot" Property="Opacity" Value="1"/>
+                <Setter TargetName="halo" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="leak" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="litEdge" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="#121314"/>
+            </Trigger>
+            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                <Setter TargetName="lit" Property="Opacity" Value="1"/>
+                <Setter TargetName="hot" Property="Opacity" Value="1"/>
+                <Setter TargetName="halo" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="leak" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="litEdge" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="#121314"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="KeyBase" TargetType="ButtonBase">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Foreground" Value="#BEC2C7"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Margin" Value="1.5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template" Value="{StaticResource KeyTemplate}"/>
+    </Style>
+    <Style x:Key="LedKey" TargetType="ToggleButton" BasedOn="{StaticResource KeyBase}"/>
+    <Style x:Key="LedPush" TargetType="Button" BasedOn="{StaticResource KeyBase}"/>
+
+    <Style x:Key="KeyButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="#C6CACF"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="body" CornerRadius="2" BorderThickness="1" BorderBrush="#33373D" Background="#1B1E22" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="body" Property="BorderBrush" Value="#5AA9F0"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="body" Property="Background" Value="#111316"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- screen tab / touch button -->
+    <Style x:Key="TouchKey" TargetType="ToggleButton">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="#9AA1A9"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="b" CornerRadius="2" BorderThickness="1" BorderBrush="#2C3138" Background="#161A1F" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="#1D3550"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="#3F7FBF"/>
+                            <Setter Property="Foreground" Value="#EAF2FA"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ChromeButton" TargetType="Button">
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Foreground" Value="#9AA0A7"/>
+        <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" Background="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="#2A2D32"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource Accent}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource Accent}"/>
+        <Setter Property="Background" Value="#101317"/>
+        <Setter Property="BorderBrush" Value="#2C3138"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="2">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="b" Property="BorderBrush" Value="#5AA9F0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ComboToggle" TargetType="ToggleButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="b" Background="#101317" BorderBrush="#2C3138" BorderThickness="1" CornerRadius="2">
+                        <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Data="M0,0 L4,4 L8,0" Stroke="#7E858D" StrokeThickness="1.3"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="BorderBrush" Value="#5AA9F0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="#1D3550"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="#8CC4F5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="MaxDropDownHeight" Value="460"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton Style="{StaticResource ComboToggle}" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <ContentPresenter IsHitTestVisible="False" Margin="8,0,24,0" VerticalAlignment="Center"
+                                          Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                        <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                            <Border Background="#16191D" BorderBrush="#33373D" BorderThickness="1" Padding="2" Margin="0,1,0,0"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <Track.Thumb>
+                            <Thumb>
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="#383C42" CornerRadius="2" Margin="1"/>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                    </Track>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto"/>
+                <Setter Property="Height" Value="8"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#383C42" CornerRadius="2" Margin="1"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

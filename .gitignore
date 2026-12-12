@@ -1,0 +1,11 @@
+bin/
+obj/
+publish/
+dist/
+out/
+*.user
+.vs/
+# 3D prototype and the Godot engine it needs (not part of MixDesk)
+godot/
+tools/godot/
+/screenshot.png
