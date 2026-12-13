@@ -27,6 +27,11 @@
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
   </ItemGroup>
 
+  <!-- mixer, view models and settings are shared with the cross-platform app (src/MixDesk.Avalonia) -->
+  <ItemGroup>
+    <Compile Include="..\MixDesk.Core\**\*.cs" Exclude="..\MixDesk.Core\Platform\Linux\**" LinkBase="Core" />
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="Assets\mixdesk.ico" />
     <!-- console parts rendered offline with real light (godot/Bake.cs) -->

@@ -1,0 +1,302 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Matte console surface. Colour is reserved for LEDs, meters and scribble strips. -->
+    <Styles.Resources>
+        <FontFamily x:Key="ConsoleFont">Bahnschrift, Barlow, DIN Alternate, Noto Sans, DejaVu Sans, Liberation Sans, sans-serif</FontFamily>
+        <SolidColorBrush x:Key="Text" Color="#D4D8DD"/>
+        <SolidColorBrush x:Key="Line" Color="#34373C"/>
+        <SolidColorBrush x:Key="DeskBrush" Color="#050506"/>
+        <SolidColorBrush x:Key="ScreenPanel" Color="#14171B"/>
+        <SolidColorBrush x:Key="ScreenLine" Color="#262A30"/>
+        <SolidColorBrush x:Key="LcdBrush" Color="#0A0C0E"/>
+        <Color x:Key="KnobAccent">#5AA9F0</Color>
+
+        <!-- LED colours (a key's BorderBrush is its LED colour) -->
+        <SolidColorBrush x:Key="LedRed" Color="#E5483F"/>
+        <SolidColorBrush x:Key="LedGreen" Color="#55C46A"/>
+        <SolidColorBrush x:Key="LedAmber" Color="#E8A33A"/>
+        <SolidColorBrush x:Key="LedBlue" Color="#5AA9F0"/>
+        <SolidColorBrush x:Key="LedWhite" Color="#E6E9EC"/>
+
+        <LinearGradientBrush x:Key="KeyCap" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#45494F" Offset="0"/>
+            <GradientStop Color="#34373C" Offset="0.12"/>
+            <GradientStop Color="#2B2E32" Offset="0.85"/>
+            <GradientStop Color="#222427" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="KeyGloss" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#55FFFFFF" Offset="0"/>
+            <GradientStop Color="#18FFFFFF" Offset="0.18"/>
+            <GradientStop Color="#00FFFFFF" Offset="0.5"/>
+            <GradientStop Color="#30000000" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="KeyWall" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#1E2023" Offset="0"/>
+            <GradientStop Color="#141517" Offset="0.7"/>
+            <GradientStop Color="#0B0C0D" Offset="1"/>
+        </LinearGradientBrush>
+        <RadialGradientBrush x:Key="KeyHotspot">
+            <GradientStop Color="#50FFFFFF" Offset="0"/>
+            <GradientStop Color="#00FFFFFF" Offset="1"/>
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="KeyWorn">
+            <GradientStop Color="#16FFFFFF" Offset="0"/>
+            <GradientStop Color="#06FFFFFF" Offset="0.6"/>
+            <GradientStop Color="#00FFFFFF" Offset="1"/>
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="KeyLitEdge">
+            <GradientStop Color="#00000000" Offset="0.45"/>
+            <GradientStop Color="#40000000" Offset="0.85"/>
+            <GradientStop Color="#70000000" Offset="1"/>
+        </RadialGradientBrush>
+    </Styles.Resources>
+
+    <!-- ===== labels ===== -->
+    <Style Selector="TextBlock.silk">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="9.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="#A9AEB4"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="#C4C8CD"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style Selector="TextBlock.screen">
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="Foreground" Value="#7E858D"/>
+    </Style>
+
+    <Style Selector="Border.lcd">
+        <Setter Property="Background" Value="{StaticResource LcdBrush}"/>
+        <Setter Property="BorderBrush" Value="#000000"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Padding" Value="4,2"/>
+    </Style>
+
+    <Style Selector="Ellipse.status">
+        <Setter Property="Width" Value="6"/>
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="Fill" Value="#E5483F"/>
+    </Style>
+    <Style Selector="Ellipse.status.ok">
+        <Setter Property="Fill" Value="#55C46A"/>
+    </Style>
+
+    <!-- ===== hardware key: translucent rubber cap in a cut-out; when on (checked or .on) the whole cap is backlit in its BorderBrush ===== -->
+    <Style Selector=":is(Button).key">
+        <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Foreground" Value="#BEC2C7"/>
+        <Setter Property="BorderBrush" Value="#00C8FF"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Margin" Value="1.5"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Border CornerRadius="3.5" Background="#08090A" BorderBrush="#3C4046" BorderThickness="0,0,0,1"/>
+                    <Border Name="halo" Margin="-8" Opacity="0.75" IsVisible="False" IsHitTestVisible="False" Background="{TemplateBinding BorderBrush}">
+                        <Border.OpacityMask>
+                            <ImageBrush Source="avares://MixDesk/Assets/baked/light-key.png" Stretch="Fill"/>
+                        </Border.OpacityMask>
+                    </Border>
+                    <Border Name="leak" CornerRadius="3.5" Margin="0.5" Opacity="0.3" IsVisible="False" IsHitTestVisible="False" Background="{TemplateBinding BorderBrush}"/>
+                    <Border CornerRadius="2.5" Margin="1.5,4,1.5,1" BorderBrush="#060708" BorderThickness="1" Background="{StaticResource KeyWall}"/>
+                    <Grid Name="cap" Margin="1.5,1,1.5,4">
+                        <Border Name="body" CornerRadius="2.5" Background="{StaticResource KeyCap}" BorderBrush="#0E0F11" BorderThickness="1"/>
+                        <Border CornerRadius="2.5" Margin="3,2" IsHitTestVisible="False" Background="{StaticResource KeyWorn}"/>
+                        <Border Name="dim" CornerRadius="2.5" Margin="1" Opacity="0.13" IsHitTestVisible="False" Background="{TemplateBinding BorderBrush}"/>
+                        <Border Name="lit" CornerRadius="2.5" Opacity="0" BorderBrush="#40000000" BorderThickness="1" Background="{TemplateBinding BorderBrush}"/>
+                        <Border Name="hot" CornerRadius="2.5" Opacity="0" Background="{StaticResource KeyHotspot}"/>
+                        <Border Name="litEdge" CornerRadius="2.5" IsVisible="False" IsHitTestVisible="False" Background="{StaticResource KeyLitEdge}"/>
+                        <Border CornerRadius="2.5" Margin="1" Background="{StaticResource KeyGloss}"/>
+                        <ContentPresenter Name="cp" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,2,1"/>
+                    </Grid>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector=":is(Button).key:pointerover /template/ Border#body">
+        <Setter Property="BorderBrush" Value="#5A5F66"/>
+    </Style>
+    <Style Selector=":is(Button).key:pressed /template/ Grid#cap">
+        <Setter Property="Margin" Value="1.5,2.5,1.5,2.5"/>
+    </Style>
+    <Style Selector=":is(Button).key:checked /template/ Border#lit, :is(Button).key.on /template/ Border#lit">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector=":is(Button).key:checked /template/ Border#hot, :is(Button).key.on /template/ Border#hot">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector=":is(Button).key:checked /template/ Border#halo, :is(Button).key.on /template/ Border#halo">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector=":is(Button).key:checked /template/ Border#leak, :is(Button).key.on /template/ Border#leak">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector=":is(Button).key:checked /template/ Border#litEdge, :is(Button).key.on /template/ Border#litEdge">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector=":is(Button).key:checked, :is(Button).key.on">
+        <Setter Property="Foreground" Value="#121314"/>
+    </Style>
+    <!-- a key that belongs to an empty strip: printed, never lit -->
+    <Style Selector=":is(Button).key.dead">
+        <Setter Property="Foreground" Value="#6A6F76"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Opacity" Value="0.5"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+
+    <!-- ===== flat keys on the touchscreen ===== -->
+    <Style Selector="Button.menu">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="#9AA3AD"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Border Name="b" Background="#121820" BorderBrush="#232C36" BorderThickness="1" CornerRadius="2"/>
+                    <Border Name="bar" Width="3" HorizontalAlignment="Left" Margin="1" Background="Transparent"/>
+                    <ContentPresenter Name="cp" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.menu:pointerover /template/ Border#b"><Setter Property="BorderBrush" Value="#3A4654"/></Style>
+    <Style Selector="Button.menu.on /template/ Border#b">
+        <Setter Property="Background" Value="#1C3A5C"/>
+        <Setter Property="BorderBrush" Value="#4A8FD6"/>
+    </Style>
+    <Style Selector="Button.menu.on /template/ Border#bar"><Setter Property="Background" Value="#8CC4F5"/></Style>
+    <Style Selector="Button.menu.on"><Setter Property="Foreground" Value="#F2F6FA"/></Style>
+
+    <Style Selector="Button.scene">
+        <Setter Property="Foreground" Value="#C9CDD2"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="b" Background="#10151B" BorderBrush="#232C36" BorderThickness="1" CornerRadius="2">
+                    <ContentPresenter Name="cp" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.scene:pointerover /template/ Border#b"><Setter Property="BorderBrush" Value="#3A4654"/></Style>
+    <Style Selector="Button.scene.on /template/ Border#b">
+        <Setter Property="Background" Value="#16351F"/>
+        <Setter Property="BorderBrush" Value="#55C46A"/>
+    </Style>
+    <Style Selector="Button.scene.on"><Setter Property="Foreground" Value="#F2F6FA"/></Style>
+
+    <Style Selector="Button.plain">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="#C6CACF"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="b" CornerRadius="2" BorderThickness="1" BorderBrush="#33373D" Background="#1B1E22" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Name="cp" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.plain:pointerover /template/ Border#b"><Setter Property="BorderBrush" Value="#5AA9F0"/></Style>
+    <Style Selector="Button.plain:pressed /template/ Border#b"><Setter Property="Background" Value="#111316"/></Style>
+
+    <Style Selector="ToggleButton.touch">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="#9AA1A9"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="b" CornerRadius="2" BorderThickness="1" BorderBrush="#2C3138" Background="#161A1F" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Name="cp" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ToggleButton.touch:checked /template/ Border#b">
+        <Setter Property="Background" Value="#1D3550"/>
+        <Setter Property="BorderBrush" Value="#3F7FBF"/>
+    </Style>
+    <Style Selector="ToggleButton.touch:checked"><Setter Property="Foreground" Value="#EAF2FA"/></Style>
+
+    <Style Selector="Button.chrome">
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Foreground" Value="#9AA0A7"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="b" Background="Transparent">
+                    <ContentPresenter Name="cp" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.chrome:pointerover /template/ Border#b"><Setter Property="Background" Value="#2A2D32"/></Style>
+    <Style Selector="Button.chrome Path">
+        <Setter Property="Stroke" Value="#9AA0A7"/>
+        <Setter Property="StrokeThickness" Value="1"/>
+    </Style>
+
+    <!-- ===== text input and dropdowns on the screen ===== -->
+    <Style Selector="TextBox">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="Background" Value="#101317"/>
+        <Setter Property="BorderBrush" Value="#2C3138"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CaretBrush" Value="#5AA9F0"/>
+        <Setter Property="SelectionBrush" Value="#5AA9F0"/>
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="Background" Value="#101317"/>
+        <Setter Property="BorderBrush" Value="#2C3138"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="8,0,4,0"/>
+        <Setter Property="MaxDropDownHeight" Value="460"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="MinHeight" Value="0"/>
+    </Style>
+</Styles>

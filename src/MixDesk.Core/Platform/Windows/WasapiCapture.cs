@@ -7,22 +7,22 @@ using NAudio.Wave;
 
 namespace MixDesk.Audio;
 
-public enum SourceKind { None, Capture, Loopback, App, AllAppsExceptSelf }
-
 /// <summary>Runs one WASAPI capture stream on its own thread and hands 48 kHz stereo float blocks to a callback.</summary>
-public sealed class CaptureSource : IDisposable
+internal sealed class WasapiCapture : ICaptureStream
 {
     public readonly SourceKind Kind;
     public readonly string Id;
     readonly Action<float[], int> onData;
     readonly Thread thread;
     volatile bool stop;
-    public volatile string Status = "…";
-    public volatile bool Running;
+    volatile string status = "…";
+    volatile bool running;
+    public string Status { get => status; private set => status = value; }
+    public bool Running { get => running; private set => running = value; }
     /// <summary>Engine period of this stream in ms (how often packets arrive).</summary>
-    public double PeriodMs = 10;
+    public double PeriodMs { get; private set; } = 10;
 
-    public CaptureSource(SourceKind kind, string id, Action<float[], int> onData)
+    public WasapiCapture(SourceKind kind, string id, Action<float[], int> onData)
     {
         Kind = kind; Id = id; this.onData = onData;
         thread = new Thread(Loop) { IsBackground = true, Name = "MixDesk capture " + kind, Priority = ThreadPriority.Highest };

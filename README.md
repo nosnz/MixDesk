@@ -1,6 +1,6 @@
 # MixDesk
 
-**A digital mixing console for Windows.** MixDesk is a software mixer in the look of a real hardware desk: a touchscreen
+**A digital mixing console for Windows and Linux.** MixDesk is a software mixer in the look of a real hardware desk: a touchscreen
 on top, motor faders, scribble strips and lit keys below. Route microphones, single apps (Discord, Spotify, games …)
 and the PC sound to speakers, five headphone mixes, a stream mix and a recording mix, with EQ and dynamics on every channel.
 
@@ -22,6 +22,20 @@ Both drive the same mixer, only one runs at a time.
 Requirements: Windows 10 (version 2004 or newer) or Windows 11, 64-bit.
 
 > The installer isn't code-signed yet, so Windows SmartScreen may warn on first launch ("More info" → "Run anyway").
+
+### Linux (preview)
+
+Grab `MixDesk-x.y.z-x86_64.AppImage` from the [Releases](../../releases) page, make it executable and start it
+(`chmod +x MixDesk-*.AppImage && ./MixDesk-*.AppImage`). Or unpack `MixDesk-x.y.z-linux-x64.tar.gz`, run `./MixDesk`, and
+`./install.sh` adds it to the application menu. Nothing else to install, .NET is included.
+
+Requirements: 64-bit Linux with PipeWire (pipewire-pulse) or PulseAudio and `pactl` (package `pulseaudio-utils`), X11 or
+XWayland. The AppImage also needs `libfuse2`. The Linux version is the full console; MixDesk Compact is Windows-only for now.
+
+On Linux MixDesk creates its virtual devices itself while it runs (removed again on exit):
+**MixDesk Stream** (the STR mix plays here; choose **MixDesk Stream (Mikrofon)** as microphone in Discord/OBS),
+**MixDesk PC-Sound** (choose it as system output, the PC-Sound channel records it) and **MixDesk Stumm** (apps taken over
+with IM PULT play here). Settings live in `~/.config/MixDesk`.
 
 ## Features
 
@@ -62,6 +76,11 @@ powershell -File tools\build.ps1
 ```
 
 Result: `publish\` (self-contained) and `dist\MixDesk-Setup-x.y.z.exe`.
+
+The Linux version (`src/MixDesk.Avalonia`, Avalonia UI; also runs on Windows for testing) shares the mixer, view models
+and settings with the Windows app (`src/MixDesk.Core`). GitHub Actions builds the AppImage and the tar.gz, runs the audio
+self-test on PulseAudio and PipeWire, and publishes a release for every `v*` tag (`.github/workflows/linux.yml`).
+By hand: `dotnet publish src/MixDesk.Avalonia -c Release -r linux-x64 --self-contained` and `packaging/linux/package.sh`.
 `MixDesk.exe --shot file.png [--compact] [--page channel]` renders a screenshot and exits, `--selftest out.txt` checks
 the audio engine without playing sound.
 
@@ -82,6 +101,12 @@ Lautsprecher, fünf Kopfhörer-Mixe, einen Stream- und einen Aufnahme-Mix, mit E
 **Installieren:** `MixDesk-Setup-x.y.z.exe` unter [Releases](../../releases) herunterladen und starten. Keine Adminrechte
 nötig, .NET ist enthalten. Es gibt zwei Programme: **MixDesk** (großes Pult, Vollbild) und **MixDesk Compact**
 (halber 1080p-Bildschirm). Voraussetzung: Windows 10 (ab 2004) oder Windows 11.
+
+**Linux (Vorschau):** `MixDesk-x.y.z-x86_64.AppImage` herunterladen, ausführbar machen und starten, oder das tar.gz
+entpacken und `./MixDesk` starten (`./install.sh` legt einen Menüeintrag an). Braucht PipeWire oder PulseAudio mit `pactl`
+(Paket `pulseaudio-utils`), für das AppImage zusätzlich `libfuse2`. MixDesk legt unter Linux selbst „MixDesk Stream“
+(in Discord/OBS „MixDesk Stream (Mikrofon)“ wählen), „MixDesk PC-Sound“ und „MixDesk Stumm“ an. Einstellungen unter
+`~/.config/MixDesk`. Unter Linux gibt es vorerst nur das große Pult, MixDesk Compact noch nicht.
 
 **Funktionen:** Eingänge von Mikrofonen, PC-Sound, einzelnen Apps und Loopback; Gain, Hochpass, Gate, Kompressor und
 4-Band-EQ pro Kanal; „IM PULT“ holt eine App komplett ins Pult; 8 Mixe mit eigenem Gerät, Fader und Limiter;

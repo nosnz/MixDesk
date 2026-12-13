@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MixDesk
+GenericName=Mischpult
+Comment=Software-Mischpult: Mikrofone, Apps und PC-Sound auf Lautsprecher, Kopfhörer und Stream
+Exec=MixDesk
+Icon=mixdesk
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=mixer;audio;pipewire;pulseaudio;discord;stream;
+StartupWMClass=mixdesk

@@ -144,24 +144,3 @@ public sealed class AppState
         catch { }
     }
 }
-
-public static class Autostart
-{
-    const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string Name = "MixDesk";
-
-    public static bool Enabled
-    {
-        get
-        {
-            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Key);
-            return k?.GetValue(Name) is string;
-        }
-        set
-        {
-            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key);
-            if (value) k.SetValue(Name, $"\"{Environment.ProcessPath}\" --tray");
-            else k.DeleteValue(Name, false);
-        }
-    }
-}

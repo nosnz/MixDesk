@@ -21,7 +21,9 @@ public sealed class EqBand
 public sealed class InputChannel : IDisposable
 {
     readonly MixEngine engine;
-    CaptureSource? source;
+    ICaptureStream? source;
+    SourceKind sourceKind;
+    string sourceId = "";
 
     // parameters (written by UI, read by audio thread)
     public volatile float TrimDb;
@@ -73,11 +75,13 @@ public sealed class InputChannel : IDisposable
 
     public void SetSource(SourceKind kind, string id)
     {
-        if (source != null && source.Kind == kind && source.Id == id) return;
+        id ??= "";
+        if (source != null && sourceKind == kind && sourceId == id) return;
         var old = source;
         source = null;
         old?.Dispose();
-        if (kind != SourceKind.None) source = new CaptureSource(kind, id ?? "", OnData);
+        sourceKind = kind; sourceId = id;
+        if (kind != SourceKind.None) source = AudioBackend.Current.OpenCapture(kind, id, OnData);
     }
 
     void UpdateDsp()

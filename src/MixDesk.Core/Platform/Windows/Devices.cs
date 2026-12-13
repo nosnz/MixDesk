@@ -6,14 +6,9 @@ using NAudio.CoreAudioApi;
 
 namespace MixDesk.Audio;
 
-public sealed record DeviceInfo(string Id, string Name)
+internal static class Devices
 {
-    public override string ToString() => Name;
-}
-
-public static class Devices
-{
-    public const string DefaultId = "default";
+    public const string DefaultId = AudioBackend.DefaultId;
 
     // Reading every endpoint's name opens its property store, which takes ~50 ms per device
     // (a second for 18 playback devices with Voicemeeter installed). The lists are therefore cached
@@ -117,9 +112,7 @@ public static class Devices
     }
 }
 
-public sealed record AppInfo(string ProcessName, string Title);
-
-public static class AppSessions
+internal static class AppSessions
 {
     /// <summary>Processes that currently own an audio session on any render device.</summary>
     public static List<AppInfo> List()

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 #if WPF
 using System.Windows.Media;
+#elif AVALONIA
+using Avalonia.Media;
 #endif
 using MixDesk.Audio;
 
@@ -21,6 +23,9 @@ public sealed class BusVM : Observable
 #if WPF
     public Color Accent => (Color)ColorConverter.ConvertFromString(Colors[Index]);
     public Brush AccentBrush => new SolidColorBrush(Accent);
+#elif AVALONIA
+    public Color Accent => Color.Parse(Colors[Index]);
+    public IBrush AccentBrush => new SolidColorBrush(Accent);
 #endif
 
     public BusVM(MainVM main, OutputBus engine) { this.main = main; Engine = engine; }
@@ -44,7 +49,7 @@ public sealed class BusVM : Observable
         get
         {
             if (device == null || device.Id == "") return "nicht belegt";
-            if (device.Id == Devices.DefaultId) return "Windows-Standard";
+            if (device.Id == AudioBackend.DefaultId) return AudioBackend.Current.SystemName + "-Standard";
             var n = device.Name;
             int p = n.IndexOf(" (", StringComparison.Ordinal);
             if (p <= 0) return n;

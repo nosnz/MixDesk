@@ -12,7 +12,7 @@ namespace MixDesk.Audio;
 /// MixDesk sends an app it takes over to a silent device, captures it per process and plays it
 /// through the console, so fader, mute and EQ really control what you hear.
 /// </summary>
-public static unsafe class AppRouting
+internal static unsafe class AppRouting
 {
     const string RenderInterface = "{e6327cad-dcec-4949-ae8a-991e976a79d2}";
     static readonly Guid IidWin10_21H2 = new("ab3d4648-e242-459f-b02f-541c70306324");

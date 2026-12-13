@@ -15,6 +15,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        MixDesk.Audio.AudioBackend.Current = new MixDesk.Audio.WindowsBackend();
         var args = e.Args;
         int st = Array.IndexOf(args, "--selftest");
         if (st >= 0)

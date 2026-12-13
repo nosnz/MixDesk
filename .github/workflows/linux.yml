@@ -1,0 +1,109 @@
+name: Linux
+
+# Builds MixDesk for Linux (AppImage + tar.gz), tests the audio backend on a real PulseAudio and a real
+# PipeWire server (test tone through the console, app capture, IM PULT), and publishes a release for v* tags.
+on:
+  push:
+    branches: [main, linux-port]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # the oldest supported runner: an AppImage built against an older glibc starts on more distributions
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="$(grep -oP '(?<=<Version>)[^<]+' src/MixDesk.Avalonia/MixDesk.Avalonia.csproj)-dev"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        run: |
+          dotnet publish src/MixDesk.Avalonia/MixDesk.Avalonia.csproj -c Release -r linux-x64 --self-contained true \
+            -p:Version=${{ steps.ver.outputs.version }} -p:DebugType=none -o out/MixDesk
+      - name: Package
+        run: |
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool packaging/linux/package.sh
+          packaging/linux/package.sh "${{ steps.ver.outputs.version }}" out/MixDesk "$PWD/appimagetool"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mixdesk-linux
+          path: dist/*
+
+  selftest:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [pulseaudio, pipewire]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mixdesk-linux
+          path: dist
+      - name: Install ${{ matrix.server }}
+        run: |
+          sudo apt-get update -q
+          if [ "${{ matrix.server }}" = pipewire ]; then
+            sudo apt-get install -y -q pipewire pipewire-pulse wireplumber pulseaudio-utils dbus-user-session
+          else
+            sudo apt-get install -y -q pulseaudio pulseaudio-utils
+          fi
+      - name: Run the backend self-test
+        run: |
+          tar -xzf dist/MixDesk-*-linux-x64.tar.gz
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/xdg-$UID}"; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+          cat > run.sh <<'EOF'
+          set -x
+          if [ "$1" = pipewire ]; then
+            pipewire & sleep 1; wireplumber & sleep 1; pipewire-pulse & sleep 3
+          else
+            pulseaudio --start --exit-idle-time=-1; sleep 2
+          fi
+          pactl info
+          # a stand-in for speakers, so apps have a real default device to go back to
+          pactl load-module module-null-sink sink_name=ci_speakers sink_properties=device.description=CI-Speakers
+          pactl set-default-sink ci_speakers
+          sleep 1
+          ./MixDesk/MixDesk --selftest selftest-$1.txt
+          EOF
+          dbus-run-session -- bash run.sh "${{ matrix.server }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-${{ matrix.server }}
+          path: selftest-*.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, selftest]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mixdesk-linux
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          notes="packaging/linux/RELEASE_NOTES.md"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+          else
+            gh release create "$tag" dist/* --title "MixDesk ${tag#v} für Linux" --notes-file "$notes" --prerelease
+          fi

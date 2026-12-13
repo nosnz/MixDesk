@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MixDesk for Linux (PulseAudio/PipeWire); also runs on Windows with the WASAPI backend. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>MixDesk</AssemblyName>
+    <RootNamespace>MixDesk</RootNamespace>
+    <Product>MixDesk</Product>
+    <Version>1.1.0</Version>
+    <Company>MixDesk</Company>
+    <Description>MixDesk Digital Mixing Console</Description>
+    <ApplicationIcon>..\MixDesk\Assets\mixdesk.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <DefineConstants>$(DefineConstants);AVALONIA</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- mixer, view models, settings and both audio backends, shared with the Windows app -->
+    <Compile Include="..\MixDesk.Core\**\*.cs" LinkBase="Core" />
+    <!-- console parts rendered offline with real light (godot/Bake.cs) -->
+    <AvaloniaResource Include="..\MixDesk\Assets\baked\*.png" Link="Assets\baked\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\MixDesk\Assets\mixdesk.ico" Link="Assets\mixdesk.ico" />
+    <AvaloniaResource Include="Assets\mixdesk.png" />
+  </ItemGroup>
+
+</Project>

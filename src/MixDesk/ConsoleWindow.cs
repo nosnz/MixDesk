@@ -196,7 +196,7 @@ public class ConsoleWindow : Window
 
     protected void Sources_DropDownOpened(object? s, EventArgs e) => vm.RefreshSources();
 
-    protected void Refresh_Click(object s, RoutedEventArgs e) { MixDesk.Audio.Devices.Invalidate(); vm.RefreshSources(); }
+    protected void Refresh_Click(object s, RoutedEventArgs e) { MixDesk.Audio.AudioBackend.Current.InvalidateDevices(); vm.RefreshSources(); }
 
     // ---------- scenes ----------
 

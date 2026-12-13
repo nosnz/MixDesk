@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 #if WPF
 using System.Windows.Media;
+#elif AVALONIA
+using Avalonia;
+using Avalonia.Media;
 #endif
 using MixDesk.Audio;
 
@@ -32,7 +35,7 @@ public sealed class BandVM : Observable
     readonly EqBand band;
     public int Index { get; }
     public string Label { get; }
-#if WPF
+#if WPF || AVALONIA
     public Color Color { get; }
 #endif
     public BiquadType Type => band.Type;
@@ -44,7 +47,7 @@ public sealed class BandVM : Observable
     {
         this.owner = owner; this.band = band; Index = index;
         Label = new[] { "LF", "LM", "HM", "HF" }[index];
-#if WPF
+#if WPF || AVALONIA
         Color = new[] { Color.FromRgb(224, 92, 84), Color.FromRgb(232, 163, 58), Color.FromRgb(85, 196, 106), Color.FromRgb(90, 169, 240) }[index];
 #endif
         (MinFreq, MaxFreq) = index switch { 0 => (30.0, 600.0), 1 => (80.0, 3000.0), 2 => (500.0, 12000.0), _ => (1500.0, 18000.0) };
@@ -117,6 +120,24 @@ public sealed class ChannelVM : Observable
             b.GradientStops.Add(new GradientStop(K(0.36), 1));
             b.Freeze();
             return b;
+        }
+    }
+#elif AVALONIA
+    public Color Accent => Color.Parse(color);
+    public IBrush AccentBrush => new SolidColorBrush(Accent);
+    public IBrush LcdBrush
+    {
+        get
+        {
+            var c = Accent;
+            // backlit LCD: brightest behind the middle of the glass, falling off to the edges
+            Color K(double k) => Color.FromRgb((byte)Math.Min(255, c.R * k), (byte)Math.Min(255, c.G * k), (byte)Math.Min(255, c.B * k));
+            return new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(K(0.48), 0), new GradientStop(K(0.70), 0.45), new GradientStop(K(0.58), 0.7), new GradientStop(K(0.36), 1) },
+            };
         }
     }
 #endif

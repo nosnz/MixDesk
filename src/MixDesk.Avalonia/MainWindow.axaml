@@ -1,0 +1,845 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:MixDesk.Controls"
+        xmlns:vm="using:MixDesk.ViewModels"
+        xmlns:local="using:MixDesk"
+        x:Class="MixDesk.MainWindow"
+        Title="MixDesk" Width="1760" Height="990" MinWidth="1440" MinHeight="880"
+        WindowStartupLocation="CenterScreen" Background="#16171A"
+        SystemDecorations="None" CanResize="True"
+        FontFamily="{StaticResource ConsoleFont}" Foreground="#D4D8DD">
+
+    <Window.Styles>
+        <!-- on-screen rotary: a drawn control, not a physical knob -->
+        <Style Selector="c|Knob.screen">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Flat" Value="True"/>
+            <Setter Property="Accent" Value="{StaticResource KnobAccent}"/>
+        </Style>
+        <Style Selector="c|Fader.sof">
+            <Setter Property="LineColor" Value="#E8A33A"/>
+        </Style>
+        <Style Selector="Border.ind">
+            <Setter Property="Background" Value="#181D23"/>
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="CornerRadius" Value="1"/>
+        </Style>
+        <Style Selector="Border.ind.gate"><Setter Property="Background" Value="#2E6B3A"/></Style>
+        <Style Selector="Border.ind.comp"><Setter Property="Background" Value="#7A5A1E"/></Style>
+        <Style Selector="Border.mutebox">
+            <Setter Property="Background" Value="#14181D"/>
+        </Style>
+        <Style Selector="Border.mutebox.muted"><Setter Property="Background" Value="#7A2420"/></Style>
+        <Style Selector="TextBlock.sof">
+            <Setter Property="Foreground" Value="#F0C070"/>
+        </Style>
+        <Style Selector="Button.newstrip">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="b" Background="#0A0B0D" BorderBrush="#000" BorderThickness="1" CornerRadius="1">
+                        <TextBlock Name="t" Text="+ KANAL" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="10" FontWeight="SemiBold" Foreground="#30343A"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.newstrip:pointerover /template/ TextBlock#t"><Setter Property="Foreground" Value="#8E949B"/></Style>
+        <Style Selector="Button.newstrip:pointerover /template/ Border#b"><Setter Property="Background" Value="#111317"/></Style>
+    </Window.Styles>
+
+    <Window.Resources>
+        <!-- ================= channel strip (one of 12 physical positions) ================= -->
+        <DataTemplate x:Key="ChannelStrip" DataType="vm:ChannelVM">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+                <Button Grid.Row="2" Classes="key" Classes.on="{Binding IsSelected}" BorderBrush="{StaticResource LedBlue}"
+                        Content="SEL" Height="26" Margin="4.5,2,4.5,0" Click="Strip_SelectClick"/>
+
+                <Grid Grid.Row="1" Height="66" Margin="0,6,0,2">
+                    <c:Knob Label="Gain" Value="{Binding Trim}" Minimum="-24" Maximum="24" DefaultValue="0" Bipolar="True" Format="db"
+                            Accent="{StaticResource KnobAccent}" GlowColor="{Binding Accent}"
+                            IsVisible="{Binding $parent[Window].DataContext.RotaryGain}"/>
+                    <c:Knob Label="Pan" Value="{Binding Pan}" Minimum="-1" Maximum="1" DefaultValue="0" Bipolar="True" Format="pan"
+                            Accent="{StaticResource KnobAccent}" GlowColor="{Binding Accent}"
+                            IsVisible="{Binding $parent[Window].DataContext.RotaryPan}"/>
+                </Grid>
+
+                <Border Grid.Row="0" Height="50" Margin="1,0,1,6" CornerRadius="1" Background="{Binding LcdBrush}" BorderBrush="#000" BorderThickness="1"
+                        Cursor="Hand" PointerPressed="Strip_Select" ToolTip.Tip="Doppelklick = umbenennen">
+                    <Grid Margin="5,2,5,3" RowDefinitions="Auto,*,Auto">
+                        <TextBlock FontSize="9" Foreground="#D0FFFFFF" Text="{Binding Number}"/>
+                        <Ellipse Classes="status" Classes.ok="{Binding SourceOk}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding Status}"/>
+                        <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   IsVisible="{Binding !IsEditingName}"/>
+                        <TextBox Grid.Row="1" Text="{Binding Name}" FontSize="12" Padding="2,0" Height="20" MaxLength="20"
+                                 IsVisible="{Binding IsEditingName}" PropertyChanged="NameEdit_PropertyChanged"
+                                 KeyDown="NameEdit_KeyDown" LostFocus="NameEdit_LostFocus"/>
+                        <TextBlock Grid.Row="2" FontSize="9" TextTrimming="CharacterEllipsis" Text="{Binding SourceShort}" Foreground="#B8FFFFFF" IsVisible="{Binding !SofActive}"/>
+                        <TextBlock Grid.Row="2" FontSize="9" TextTrimming="CharacterEllipsis" Text="{Binding StripCaption}" Classes="sof" IsVisible="{Binding SofActive}"/>
+                    </Grid>
+                </Border>
+
+                <UniformGrid Grid.Row="3" Rows="1" Margin="4.5,2,4.5,4">
+                    <ToggleButton Classes="key" Content="MUTE" IsChecked="{Binding Mute}" BorderBrush="{StaticResource LedRed}"/>
+                    <ToggleButton Classes="key" Content="SOLO" IsChecked="{Binding Solo}" BorderBrush="{StaticResource LedGreen}"/>
+                </UniformGrid>
+
+                <Grid Grid.Row="4" Margin="2,2,6,4" ColumnDefinitions="12,*">
+                    <c:LedMeter LevelL="{Binding LevelL}" LevelR="{Binding LevelR}" Margin="2,14,0,14"/>
+                    <c:Fader Grid.Column="1" Value="{Binding StripLevel}" GlowColor="{Binding Accent}" Dimmed="{Binding Mute}" Classes.sof="{Binding SofActive}"/>
+                </Grid>
+
+                <Border Grid.Row="5" Classes="lcd" Height="20" Margin="6,0">
+                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="#C9CDD2"
+                               Text="{Binding StripLevel, Converter={x:Static local:FormatConverter.Instance}, ConverterParameter=db}"/>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ================= unassigned strip: same hardware, dark scribble, fader parked ================= -->
+        <DataTemplate x:Key="EmptyStrip" DataType="vm:SlotVM">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+                <Button Grid.Row="2" Classes="key dead" Content="SEL" Height="26" Margin="4.5,2,4.5,0"/>
+                <c:Knob Grid.Row="1" Height="66" Margin="0,6,0,2" Label="" Value="0" Minimum="-24" Maximum="24" Bipolar="True" Accent="#3A3D42" IsActive="False" IsHitTestVisible="False" Opacity="0.7"/>
+                <Button Grid.Row="0" Classes="newstrip" Height="50" Margin="1,0,1,6" Click="EmptySlot_Click" ToolTip.Tip="Kanal hier anlegen"/>
+                <UniformGrid Grid.Row="3" Rows="1" Margin="4.5,2,4.5,4">
+                    <Button Classes="key dead" Content="MUTE"/>
+                    <Button Classes="key dead" Content="SOLO"/>
+                </UniformGrid>
+                <Grid Grid.Row="4" Margin="2,2,6,4" IsHitTestVisible="False" ColumnDefinitions="12,*">
+                    <c:LedMeter Margin="2,14,0,14"/>
+                    <c:Fader Grid.Column="1" Value="-80" LineColor="#9A9EA4"/>
+                </Grid>
+                <Border Grid.Row="5" Classes="lcd" Height="20" Margin="6,0"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ================= touchscreen: one column of the overview ================= -->
+        <DataTemplate x:Key="OverviewCell" DataType="vm:ChannelVM">
+            <DockPanel LastChildFill="False">
+                <Border DockPanel.Dock="Top" Height="30" Background="{Binding LcdBrush}" Cursor="Hand" PointerPressed="Overview_Select"
+                        ToolTip.Tip="Klick = wählen · Doppelklick = Kanal öffnen">
+                    <StackPanel Margin="4,1,2,0">
+                        <TextBlock Text="{Binding Number}" FontSize="8" Foreground="#C8FFFFFF"/>
+                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+                <Grid DockPanel.Dock="Top" Margin="3,3,3,0">
+                    <TextBlock Text="GAIN" FontSize="8" Foreground="#6E7882"/>
+                    <TextBlock HorizontalAlignment="Right" FontSize="9" Foreground="#C9CDD2" Text="{Binding Trim, Converter={x:Static local:FormatConverter.Instance}, ConverterParameter=db}"/>
+                </Grid>
+                <c:MiniEq DockPanel.Dock="Top" Channel="{Binding}" Height="30" Margin="3,2,3,0"/>
+                <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="3,3,3,0">
+                    <Border Classes="ind" Classes.gate="{Binding GateOn}" Margin="0,0,1,0">
+                        <TextBlock Text="GATE" FontSize="7.5" Foreground="#C9CDD2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <Border Classes="ind" Classes.comp="{Binding CompOn}" Margin="1,0,0,0">
+                        <TextBlock Text="COMP" FontSize="7.5" Foreground="#C9CDD2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </UniformGrid>
+                <TextBlock DockPanel.Dock="Top" Text="SENDS" FontSize="7.5" Foreground="#6E7882" Margin="3,4,3,0"/>
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Sends}" Margin="3,1,3,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:SendVM">
+                            <c:SendBar Send="{Binding}" Height="11"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid DockPanel.Dock="Top" Margin="3,3,3,0">
+                    <TextBlock Text="PAN" FontSize="8" Foreground="#6E7882"/>
+                    <TextBlock HorizontalAlignment="Right" FontSize="9" Foreground="#C9CDD2" Text="{Binding Pan, Converter={x:Static local:FormatConverter.Instance}, ConverterParameter=pan}"/>
+                </Grid>
+                <Border DockPanel.Dock="Bottom" Height="18" Margin="3,0,3,3" CornerRadius="1" Classes="mutebox" Classes.muted="{Binding Mute}">
+                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="10" Foreground="#E6E9EC"
+                               Text="{Binding Fader, Converter={x:Static local:FormatConverter.Instance}, ConverterParameter=db}"/>
+                </Border>
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- ================= touchscreen: sends of the selected channel ================= -->
+        <DataTemplate x:Key="SendsPage" DataType="vm:ChannelVM">
+            <Grid Margin="10,8,10,8" RowDefinitions="Auto,*">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Border Width="30" Height="22" Background="{Binding LcdBrush}" CornerRadius="1">
+                        <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="schickt auf die Mixe:" Classes="screen" VerticalAlignment="Center"/>
+                </StackPanel>
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding Sends}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:SendVM">
+                            <Border Margin="0,0,6,0" Background="{StaticResource ScreenPanel}" BorderBrush="{StaticResource ScreenLine}" BorderThickness="1" Padding="8,6">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top">
+                                        <TextBlock Text="{Binding Bus.Label}" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Bus.Name}" FontSize="10" Foreground="#8E949B" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <UniformGrid DockPanel.Dock="Bottom" Rows="1">
+                                        <ToggleButton Classes="touch" Content="ON" Height="24" Padding="0" Margin="0,0,2,0" IsChecked="{Binding On}"/>
+                                        <ToggleButton Classes="touch" Content="PRE" Height="24" Padding="0" Margin="2,0,0,0" IsChecked="{Binding Pre}" ToolTip.Tip="Pre-Fader"/>
+                                    </UniformGrid>
+                                    <c:Knob Classes="screen" Width="70" Height="90" Label="Level" Value="{Binding Level}" Minimum="-60" Maximum="10" DefaultValue="0" Format="db" IsActive="{Binding On}"/>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Window.DataTemplates>
+        <!-- ================= touchscreen: channel processing page ================= -->
+        <DataTemplate DataType="vm:ChannelVM">
+            <Grid RowDefinitions="32,*,Auto">
+                <Border Background="{StaticResource ScreenPanel}" BorderBrush="{StaticResource ScreenLine}" BorderThickness="0,0,0,1">
+                    <Grid Margin="6,0" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+                        <Border Width="30" Height="22" Background="{Binding LcdBrush}" CornerRadius="1">
+                            <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                        </Border>
+                        <TextBox Grid.Column="1" Text="{Binding Name}" Width="140" Height="24" Margin="6,0" FontSize="13" MaxLength="20"/>
+                        <ComboBox Grid.Column="2" Width="300" Height="24" ItemsSource="{Binding $parent[Window].DataContext.SourceOptions}"
+                                  SelectedItem="{Binding Source}" DropDownOpened="Sources_DropDownOpened" ToolTip.Tip="Eingang"/>
+                        <DockPanel Grid.Column="3" Margin="10,0">
+                            <ToggleButton DockPanel.Dock="Left" Classes="touch" Content="IM PULT" Height="24" Padding="12,0" Margin="0,0,10,0"
+                                          IsChecked="{Binding InDesk}" IsVisible="{Binding IsApp}"
+                                          ToolTip.Tip="App nur noch über das Pult hören: Fader, Mute und EQ wirken. Die App spielt dafür auf ein stummes Gerät."/>
+                            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Classes="screen" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <ItemsControl Grid.Column="4" ItemsSource="{Binding $parent[Window].DataContext.Palette}" VerticalAlignment="Center" ToolTip.Tip="Farbe des Scribble-Strips">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="14" Height="14" Margin="1.5" Background="{Binding}" Cursor="Hand" PointerPressed="Palette_Click" Tag="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Grid.Column="5" Classes="plain" Content="Entfernen" Height="24" Margin="10,0,0,0" Click="RemoveChannel_Click"/>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="8,6,8,4" ColumnDefinitions="*,10,120,6,10">
+                    <c:EqGraph Channel="{Binding}" ToolTip.Tip="Punkte ziehen · Mausrad = Breite · Doppelklick = 0 dB"/>
+                    <c:CompGraph Grid.Column="2" Channel="{Binding}"/>
+                    <c:LedMeter Grid.Column="4" Stereo="False" GainReduction="True" LevelL="{Binding GainReduction}" Width="8" ToolTip.Tip="Gain Reduction"/>
+                </Grid>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="8,0,8,6">
+                    <StackPanel>
+                        <TextBlock Text="PREAMP" Classes="screen"/>
+                        <StackPanel Orientation="Horizontal">
+                            <c:Knob Classes="screen" Label="Gain" Value="{Binding Trim}" Minimum="-24" Maximum="24" DefaultValue="0" Bipolar="True"/>
+                            <c:Knob Classes="screen" Label="HPF" Value="{Binding HpfFreq}" Minimum="20" Maximum="400" DefaultValue="80" IsLogarithmic="True" Format="hz" IsActive="{Binding HpfOn}"/>
+                        </StackPanel>
+                        <UniformGrid Rows="1">
+                            <ToggleButton Classes="touch" Content="Ø" Height="20" Padding="0" Margin="1,0" IsChecked="{Binding Phase}" ToolTip.Tip="Phase drehen"/>
+                            <ToggleButton Classes="touch" Content="HPF" Height="20" Padding="0" Margin="1,0" IsChecked="{Binding HpfOn}"/>
+                        </UniformGrid>
+                    </StackPanel>
+                    <Border Width="1" Background="{StaticResource ScreenLine}" Margin="8,2"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="GATE" Classes="screen"/>
+                            <Grid Margin="6,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Gate offen">
+                                <Ellipse Width="6" Height="6" Fill="#2A3038"/>
+                                <Ellipse Width="6" Height="6" Fill="#55C46A">
+                                    <Ellipse.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="GateOpen"/>
+                                            <Binding Path="GateOn"/>
+                                        </MultiBinding>
+                                    </Ellipse.IsVisible>
+                                </Ellipse>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <c:Knob Classes="screen" Label="Thresh" Value="{Binding GateThr}" Minimum="-80" Maximum="0" DefaultValue="-50" IsActive="{Binding GateOn}"/>
+                            <c:Knob Classes="screen" Label="Release" Value="{Binding GateRelease}" Minimum="10" Maximum="1000" DefaultValue="150" IsLogarithmic="True" Format="ms" IsActive="{Binding GateOn}"/>
+                        </StackPanel>
+                        <ToggleButton Classes="touch" Content="GATE IN" Height="20" Padding="0" Margin="1,0" IsChecked="{Binding GateOn}"/>
+                    </StackPanel>
+                    <Border Width="1" Background="{StaticResource ScreenLine}" Margin="8,2"/>
+                    <StackPanel>
+                        <TextBlock Text="COMPRESSOR" Classes="screen"/>
+                        <StackPanel Orientation="Horizontal">
+                            <c:Knob Classes="screen" Label="Thresh" Value="{Binding CompThr}" Minimum="-60" Maximum="0" DefaultValue="-18" IsActive="{Binding CompOn}"/>
+                            <c:Knob Classes="screen" Label="Ratio" Value="{Binding CompRatio}" Minimum="1" Maximum="20" DefaultValue="3" IsLogarithmic="True" Format="ratio" IsActive="{Binding CompOn}"/>
+                            <c:Knob Classes="screen" Label="Attack" Value="{Binding CompAttack}" Minimum="0.1" Maximum="100" DefaultValue="10" IsLogarithmic="True" Format="ms" IsActive="{Binding CompOn}"/>
+                            <c:Knob Classes="screen" Label="Release" Value="{Binding CompRelease}" Minimum="10" Maximum="2000" DefaultValue="120" IsLogarithmic="True" Format="ms" IsActive="{Binding CompOn}"/>
+                            <c:Knob Classes="screen" Label="Gain" Value="{Binding CompMakeup}" Minimum="0" Maximum="24" DefaultValue="0" IsActive="{Binding CompOn}"/>
+                        </StackPanel>
+                        <ToggleButton Classes="touch" Content="COMP IN" Height="20" Padding="0" Margin="1,0" IsChecked="{Binding CompOn}"/>
+                    </StackPanel>
+                    <Border Width="1" Background="{StaticResource ScreenLine}" Margin="8,2"/>
+                    <StackPanel>
+                        <TextBlock Text="PARAMETRIC EQ" Classes="screen"/>
+                        <ItemsControl ItemsSource="{Binding Bands}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:BandVM">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
+                                        <c:Knob Classes="screen" Label="{Binding Label}" Value="{Binding Freq}" Minimum="{Binding MinFreq}" Maximum="{Binding MaxFreq}" IsLogarithmic="True" Format="hz"/>
+                                        <c:Knob Classes="screen" Label="Gain" Value="{Binding Gain}" Minimum="-15" Maximum="15" DefaultValue="0" Bipolar="True"/>
+                                        <c:Knob Classes="screen" Label="Q" Value="{Binding Q}" Minimum="0.3" Maximum="8" DefaultValue="1" IsLogarithmic="True" Format="q" IsVisible="{Binding HasQ}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ToggleButton Classes="touch" Content="EQ IN" Height="20" Padding="0" Margin="1,0" IsChecked="{Binding EqOn}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ================= touchscreen: mix (bus) page ================= -->
+        <DataTemplate DataType="vm:BusVM">
+            <Grid RowDefinitions="34,*,Auto">
+                <Border Background="{StaticResource ScreenPanel}" BorderBrush="{StaticResource ScreenLine}" BorderThickness="0,0,0,1">
+                    <Grid Margin="6,0" ColumnDefinitions="Auto,Auto,Auto,*">
+                        <Border Width="34" Height="22" Background="#2A2D32" CornerRadius="1">
+                            <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
+                        </Border>
+                        <TextBox Grid.Column="1" Text="{Binding Name}" Width="150" Height="24" Margin="6,0" FontSize="13" MaxLength="20"/>
+                        <ComboBox Grid.Column="2" Width="340" Height="24" ItemsSource="{Binding $parent[Window].DataContext.OutputDevices}"
+                                  SelectedItem="{Binding Device}" DropDownOpened="Sources_DropDownOpened" ToolTip.Tip="Ausgabegerät"/>
+                        <TextBlock Grid.Column="3" Margin="10,0" VerticalAlignment="Center" Classes="screen">
+                            <TextBlock.Text>
+                                <MultiBinding StringFormat="{}{0}   Gerätelatenz {1} ms">
+                                    <Binding Path="Status"/>
+                                    <Binding Path="LatencyMs"/>
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="1" Margin="8" RowDefinitions="Auto,*">
+                    <TextBlock Classes="screen" Margin="0,0,0,4" Text="{Binding Label, StringFormat='SENDS AUF {0}'}"/>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding IncomingSends}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:SendVM">
+                                    <Border Width="92" Margin="0,0,6,0" Background="{StaticResource ScreenPanel}" BorderBrush="{StaticResource ScreenLine}" BorderThickness="1" Padding="6" VerticalAlignment="Top">
+                                        <StackPanel>
+                                            <Border Height="24" Background="{Binding Owner.LcdBrush}" CornerRadius="1">
+                                                <TextBlock Text="{Binding Owner.Name}" FontSize="11.5" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="3,0"/>
+                                            </Border>
+                                            <c:Knob Label="Send" Value="{Binding Level}" Minimum="-60" Maximum="10" DefaultValue="0" Format="db" Accent="{StaticResource KnobAccent}" IsActive="{Binding On}" Height="74" Margin="0,6,0,4"/>
+                                            <UniformGrid Rows="1">
+                                                <ToggleButton Classes="touch" Content="ON" Height="22" Padding="0" Margin="0,0,2,0" IsChecked="{Binding On}"/>
+                                                <ToggleButton Classes="touch" Content="PRE" Height="22" Padding="0" Margin="2,0,0,0" IsChecked="{Binding Pre}"/>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+                <TextBlock Grid.Row="2" Margin="8,0,8,8" TextWrapping="Wrap" Classes="screen" IsVisible="{Binding IsVirtual}"
+                           Text="{Binding $parent[Window].DataContext.StreamHint}"/>
+            </Grid>
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <Panel>
+    <Border Name="Root" Background="{StaticResource DeskBrush}">
+        <Grid RowDefinitions="44,*,26">
+
+            <!-- ================= top bar (drag to move, double-click = fullscreen) ================= -->
+            <Border Background="#09090A" BorderBrush="#151618" BorderThickness="0,0,0,1" PointerPressed="TitleBar_PointerPressed">
+                <Grid Margin="14,0,0,0" ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="MIXDESK" FontSize="16" FontWeight="SemiBold" Foreground="#E6E9EC"/>
+                        <TextBlock Text="MD-48" FontSize="11" Foreground="#7E858D" Margin="8,0,0,1" VerticalAlignment="Bottom"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Classes="chrome" Click="Min_Click" ToolTip.Tip="Minimieren">
+                            <Path Data="M0,0.5 H10" Width="10" Height="1"/>
+                        </Button>
+                        <Button Classes="chrome" Click="Max_Click" Name="MaxKey" ToolTip.Tip="Vollbild (F11)">
+                            <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" Width="10" Height="10"/>
+                        </Button>
+                        <Button Classes="chrome" Click="Close_Click" ToolTip.Tip="Schließen">
+                            <Path Data="M0,0 L10,10 M10,0 L0,10" Width="10" Height="10"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================= desk ================= -->
+            <Grid Grid.Row="1" Margin="20,10,20,10" ColumnDefinitions="*,Auto" RowDefinitions="350,*">
+                <!-- desk light: a row of warm LEDs under the top edge, washing light down over the surface -->
+                <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" ZIndex="10" IsHitTestVisible="False" Margin="-20,-10,-20,0">
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <RadialGradientBrush Center="50%,0%" GradientOrigin="50%,0%" RadiusX="60%" RadiusY="60%">
+                                <GradientStop Color="#26FFD9A6" Offset="0"/>
+                                <GradientStop Color="#14FFD3A0" Offset="0.25"/>
+                                <GradientStop Color="#07FFCC98" Offset="0.55"/>
+                                <GradientStop Color="#00FFC890" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <!-- dark room: corners and the front edge fall off into shadow -->
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <RadialGradientBrush Center="50%,22%" GradientOrigin="50%,22%" RadiusX="80%" RadiusY="80%">
+                                <GradientStop Color="#00000000" Offset="0.42"/>
+                                <GradientStop Color="#55000000" Offset="0.75"/>
+                                <GradientStop Color="#B0000000" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Rectangle Height="14" VerticalAlignment="Top" Margin="30,-4,30,0" Fill="#90FFCF8A" Effect="blur(14)"/>
+                    <Rectangle Height="3" VerticalAlignment="Top" Margin="30,1,30,0">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="22,0" SpreadMethod="Repeat">
+                                <GradientStop Color="#00FFE2B0" Offset="0"/>
+                                <GradientStop Color="#FFFFF1D6" Offset="0.45"/>
+                                <GradientStop Color="#FFFFF1D6" Offset="0.55"/>
+                                <GradientStop Color="#00FFE2B0" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                </Grid>
+
+                <!-- ===== top: the console's touchscreen; everything that is not a fader or key lives here ===== -->
+                <c:Plate Margin="0,0,0,10" Padding="8,8,8,8" Tone="#101113" Depth="12">
+                    <!-- display housing: glossy black plastic frame, then the panel's black inactive border -->
+                    <Border CornerRadius="7" Padding="9" BorderThickness="1" BorderBrush="#000">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Color="#2A2C30" Offset="0"/>
+                                <GradientStop Color="#151618" Offset="0.06"/>
+                                <GradientStop Color="#0B0C0D" Offset="0.5"/>
+                                <GradientStop Color="#060607" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border CornerRadius="2" Padding="4" Background="#000000" BorderThickness="1">
+                            <Border.BorderBrush>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                    <GradientStop Color="#55607080" Offset="0"/>
+                                    <GradientStop Color="#3A5A7A9E" Offset="0.5"/>
+                                    <GradientStop Color="#2A4A6A8E" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.BorderBrush>
+                            <Grid>
+                                <Grid ColumnDefinitions="118,*" RowDefinitions="*,24">
+                                    <Grid.Background>
+                                        <!-- LCD black is never pure black: a faint blue-grey backlight, a little brighter at the top -->
+                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                            <GradientStop Color="#10151C" Offset="0"/>
+                                            <GradientStop Color="#0C1015" Offset="0.5"/>
+                                            <GradientStop Color="#0A0D11" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Grid.Background>
+
+                                    <!-- menu -->
+                                    <Border Background="#0A0D11" BorderBrush="#1E242B" BorderThickness="0,0,1,0">
+                                        <StackPanel Margin="6,6,6,0">
+                                            <Button Classes="menu" Content="ÜBERSICHT" Tag="overview" Click="Menu_Click" Classes.on="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=overview}"/>
+                                            <Button Classes="menu" Content="KANAL" Tag="channel" Click="Menu_Click" Classes.on="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=channel}"/>
+                                            <Button Classes="menu" Content="SENDS" Tag="sends" Click="Menu_Click" Classes.on="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=sends}"/>
+                                            <Button Classes="menu" Content="AUSGÄNGE" Tag="outputs" Click="Menu_Click" Classes.on="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=outputs}"/>
+                                            <Button Classes="menu" Content="SZENEN" Tag="scenes" Click="Menu_Click" Classes.on="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=scenes}"/>
+                                            <Button Classes="menu" Content="SETUP" Tag="setup" Click="Menu_Click" Classes.on="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=setup}"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Grid Grid.Column="1">
+                                        <!-- ÜBERSICHT -->
+                                        <ItemsControl ItemsSource="{Binding Slots}" Margin="4" IsVisible="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=overview}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:SlotVM">
+                                                    <Border Margin="1,0" Background="#0E1115" BorderBrush="#1E242B" BorderThickness="1">
+                                                        <Grid>
+                                                            <ContentControl Content="{Binding Channel}" ContentTemplate="{StaticResource OverviewCell}" Focusable="False"
+                                                                            IsVisible="{Binding Channel, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                            <TextBlock Text="{Binding Number}" Foreground="#2A3038" FontSize="11" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                                                       IsVisible="{Binding Channel, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <!-- KANAL: processing of the selected channel (or the selected mix) -->
+                                        <ContentControl Content="{Binding Selected}" Focusable="False" IsVisible="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=channel}"/>
+
+                                        <!-- SENDS of the selected channel -->
+                                        <ContentControl Content="{Binding SelectedChannel}" ContentTemplate="{StaticResource SendsPage}" Focusable="False"
+                                                        IsVisible="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=sends}"/>
+
+                                        <!-- AUSGÄNGE: all mixes and their devices -->
+                                        <Grid Margin="10,8,10,6" RowDefinitions="Auto,*" IsVisible="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=outputs}">
+                                            <Grid Margin="0,0,0,4" ColumnDefinitions="58,170,*,190,62,62,62">
+                                                <TextBlock Text="MIX" FontSize="9" Foreground="#6E7882"/>
+                                                <TextBlock Grid.Column="1" Text="NAME" FontSize="9" Foreground="#6E7882"/>
+                                                <TextBlock Grid.Column="2" Text="AUSGABEGERÄT" FontSize="9" Foreground="#6E7882"/>
+                                                <TextBlock Grid.Column="3" Text="STATUS" Margin="10,0,0,0" FontSize="9" Foreground="#6E7882"/>
+                                            </Grid>
+                                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Buses}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="vm:BusVM">
+                                                        <Border Height="28" Margin="0,0,0,2" Background="#0E1216" BorderBrush="#1C232B" BorderThickness="1">
+                                                            <Grid Margin="4,0" ColumnDefinitions="54,170,*,190,62,62,62">
+                                                                <Border Width="46" Height="20" HorizontalAlignment="Left" CornerRadius="1" Background="#1A2028" BorderBrush="{Binding AccentBrush}" BorderThickness="0,0,0,2">
+                                                                    <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <TextBox Grid.Column="1" Text="{Binding Name}" Height="22" Margin="0,0,8,0" FontSize="12" MaxLength="20"/>
+                                                                <ComboBox Grid.Column="2" Height="22" HorizontalAlignment="Stretch" ItemsSource="{Binding $parent[Window].DataContext.OutputDevices}"
+                                                                          SelectedItem="{Binding Device}" DropDownOpened="Sources_DropDownOpened"/>
+                                                                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                                    <Ellipse Classes="status" Classes.ok="{Binding Running}" VerticalAlignment="Center"/>
+                                                                    <TextBlock Margin="6,0,0,0" FontSize="10" Foreground="#9AA3AD" TextTrimming="CharacterEllipsis" MaxWidth="170">
+                                                                        <TextBlock.Text>
+                                                                            <MultiBinding StringFormat="{}{0}  {1} ms">
+                                                                                <Binding Path="Status"/>
+                                                                                <Binding Path="LatencyMs"/>
+                                                                            </MultiBinding>
+                                                                        </TextBlock.Text>
+                                                                    </TextBlock>
+                                                                </StackPanel>
+                                                                <ToggleButton Grid.Column="4" Classes="touch" Content="MUTE" Height="22" Padding="0" Margin="0,0,4,0" IsChecked="{Binding Mute}"/>
+                                                                <ToggleButton Grid.Column="5" Classes="touch" Content="LIMIT" Height="22" Padding="0" Margin="0,0,4,0" IsChecked="{Binding Limiter}"/>
+                                                                <Button Grid.Column="6" Classes="plain" Content="SENDS" Height="22" Padding="0" Click="Bus_Open" HorizontalAlignment="Stretch" ToolTip.Tip="Wer schickt was auf diesen Mix"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+
+                                        <!-- SZENEN -->
+                                        <Grid Margin="10,8,10,8" RowDefinitions="Auto,*" IsVisible="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=scenes}">
+                                            <Grid Margin="0,0,0,8">
+                                                <TextBlock VerticalAlignment="Center" FontSize="10" Foreground="#8E949B"
+                                                           Text="Klick = Szene laden  ·  erst SPEICHERN, dann Szene = speichern  ·  Rechtsklick = löschen"/>
+                                                <ToggleButton HorizontalAlignment="Right" Classes="touch" Content="SPEICHERN" Height="24" Padding="18,0" Margin="0" IsChecked="{Binding StoreArmed}"/>
+                                            </Grid>
+                                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Scenes}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="2" Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="vm:SceneVM">
+                                                        <Button Classes="scene" Classes.on="{Binding IsCurrent}" Margin="0,0,6,6" Click="Scene_Click" PointerReleased="Scene_PointerReleased">
+                                                            <StackPanel HorizontalAlignment="Left" Margin="12,0">
+                                                                <TextBlock Text="{Binding Number}" FontSize="22" FontWeight="SemiBold"/>
+                                                                <TextBlock FontSize="11" Text="{Binding Name}" IsVisible="{Binding HasData}"/>
+                                                                <TextBlock FontSize="11" Text="leer" Foreground="#4E5660" IsVisible="{Binding !HasData}"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+
+                                        <!-- SETUP -->
+                                        <Grid Margin="14,10,14,8" ColumnDefinitions="*,30,*" IsVisible="{Binding ScreenPage, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=setup}">
+                                            <StackPanel>
+                                                <TextBlock Text="SYSTEM" Classes="screen" Margin="0,0,0,6"/>
+                                                <Grid Margin="0,2">
+                                                    <TextBlock Text="{Binding AutostartLabel}" VerticalAlignment="Center" FontSize="12"/>
+                                                    <ToggleButton Classes="touch" Content="AN" Width="54" Margin="0" HorizontalAlignment="Right" IsChecked="{Binding StartWithWindows}"/>
+                                                </Grid>
+                                                <Grid Margin="0,2">
+                                                    <TextBlock Text="X schließt in den Tray" VerticalAlignment="Center" FontSize="12"/>
+                                                    <ToggleButton Classes="touch" Content="AN" Width="54" Margin="0" HorizontalAlignment="Right" IsChecked="{Binding CloseToTray}"/>
+                                                </Grid>
+                                                <TextBlock Text="SICHERHEITSPUFFER (kleiner = weniger Latenz, bei Knacksern größer)" Classes="screen" Margin="0,14,0,6"/>
+                                                <UniformGrid Rows="1">
+                                                    <Button Classes="menu" Margin="0,0,4,0" Content="2 ms" Tag="2" Click="Latency_Click" Classes.on="{Binding LatencyMs, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=2}"/>
+                                                    <Button Classes="menu" Margin="0,0,4,0" Content="3 ms" Tag="3" Click="Latency_Click" Classes.on="{Binding LatencyMs, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=3}"/>
+                                                    <Button Classes="menu" Margin="0,0,4,0" Content="5 ms" Tag="5" Click="Latency_Click" Classes.on="{Binding LatencyMs, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=5}"/>
+                                                    <Button Classes="menu" Margin="0,0,4,0" Content="10 ms" Tag="10" Click="Latency_Click" Classes.on="{Binding LatencyMs, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=10}"/>
+                                                    <Button Classes="menu" Margin="0" Content="20 ms" Tag="20" Click="Latency_Click" Classes.on="{Binding LatencyMs, Converter={x:Static local:EqualsConverter.Instance}, ConverterParameter=20}"/>
+                                                </UniformGrid>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="GERÄTE" Classes="screen" Margin="0,0,0,6"/>
+                                                <Button Classes="plain" Content="Geräte und Apps neu einlesen" HorizontalAlignment="Left" Padding="16,0" Click="Refresh_Click"/>
+                                                <TextBlock Text="VIRTUELLES KABEL" Classes="screen" Margin="0,14,0,4"/>
+                                                <TextBlock Text="{Binding CableStatus}" TextWrapping="Wrap" FontSize="11" Foreground="#E8A33A"/>
+                                                <TextBlock Text="INFO" Classes="screen" Margin="0,14,0,4"/>
+                                                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#9AA3AD" Text="{Binding InfoText}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+
+                                    <!-- status line -->
+                                    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#0A0D11" BorderBrush="#1E242B" BorderThickness="0,1,0,0">
+                                        <Grid Margin="10,0">
+                                            <TextBlock VerticalAlignment="Center" FontSize="10" Foreground="#C9CDD2">
+                                                <TextBlock.Text>
+                                                    <MultiBinding StringFormat="SEL {0} {1}">
+                                                        <Binding Path="SelectedChannel.Number"/>
+                                                        <Binding Path="SelectedChannel.Name"/>
+                                                    </MultiBinding>
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="10" Foreground="#C9CDD2">
+                                                <TextBlock.Text>
+                                                    <MultiBinding StringFormat="LAYER {0}   ·   48 kHz   ·   LATENZ ca. {1} ms   ·   CPU {2:0.0} %">
+                                                        <Binding Path="CurrentPageName"/>
+                                                        <Binding Path="TotalLatency"/>
+                                                        <Binding Path="Cpu"/>
+                                                    </MultiBinding>
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                                <!-- display physics, drawn over the content and never hit-tested -->
+                                <Grid IsHitTestVisible="False">
+                                    <Rectangle>
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,3" SpreadMethod="Repeat">
+                                                <GradientStop Color="#00000000" Offset="0"/>
+                                                <GradientStop Color="#00000000" Offset="0.66"/>
+                                                <GradientStop Color="#14000000" Offset="0.67"/>
+                                                <GradientStop Color="#14000000" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <Rectangle>
+                                        <Rectangle.Fill>
+                                            <RadialGradientBrush Center="0%,0%" GradientOrigin="0%,0%" RadiusX="35%" RadiusY="35%">
+                                                <GradientStop Color="#109FB8D8" Offset="0"/>
+                                                <GradientStop Color="#009FB8D8" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <Rectangle>
+                                        <Rectangle.Fill>
+                                            <RadialGradientBrush Center="100%,100%" GradientOrigin="100%,100%" RadiusX="35%" RadiusY="35%">
+                                                <GradientStop Color="#0C9FB8D8" Offset="0"/>
+                                                <GradientStop Color="#009FB8D8" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <Rectangle>
+                                        <Rectangle.Fill>
+                                            <RadialGradientBrush RadiusX="82%" RadiusY="82%">
+                                                <GradientStop Color="#00000000" Offset="0.6"/>
+                                                <GradientStop Color="#2A000000" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <!-- glass: the desk's LED strip reflected along the top edge -->
+                                    <Rectangle Height="26" VerticalAlignment="Top">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                <GradientStop Color="#28FFE2B8" Offset="0"/>
+                                                <GradientStop Color="#0CFFE2B8" Offset="0.35"/>
+                                                <GradientStop Color="#00FFE2B8" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                        <Rectangle.OpacityMask>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                                <GradientStop Color="#00000000" Offset="0"/>
+                                                <GradientStop Color="#FF000000" Offset="0.25"/>
+                                                <GradientStop Color="#FF000000" Offset="0.75"/>
+                                                <GradientStop Color="#00000000" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
+                                    <Rectangle>
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,60%">
+                                                <GradientStop Color="#00FFFFFF" Offset="0.18"/>
+                                                <GradientStop Color="#0BFFFFFF" Offset="0.3"/>
+                                                <GradientStop Color="#05FFFFFF" Offset="0.42"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="0.43"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <Rectangle Fill="{x:Static c:WearBrushes.Smudges}">
+                                        <Rectangle.OpacityMask>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                <GradientStop Color="#FF000000" Offset="0"/>
+                                                <GradientStop Color="#90000000" Offset="0.5"/>
+                                                <GradientStop Color="#50000000" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Border>
+                </c:Plate>
+
+                <!-- ===== bottom: layers + fader bank ===== -->
+                <Grid Grid.Row="1" ColumnDefinitions="100,*">
+                    <c:Plate Padding="8,18,8,8" Margin="0,0,10,0" Tone="#1C1D20">
+                        <StackPanel>
+                            <TextBlock Text="LAYER" Classes="section"/>
+                            <ItemsControl ItemsSource="{Binding Pages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:PageVM">
+                                        <Button Classes="key" Classes.on="{Binding IsCurrent}" BorderBrush="{StaticResource LedWhite}" Height="54" Margin="0,0,0,6"
+                                                Click="Page_Click" PointerReleased="Page_PointerReleased" ToolTip.Tip="Rechtsklick = umbenennen">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="11.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="76"/>
+                                                <TextBlock Text="{Binding Range}" FontSize="9" FontWeight="Normal" HorizontalAlignment="Center" Opacity="0.65"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Background="{StaticResource Line}" Margin="0,8"/>
+                            <TextBlock Text="ROTARY" Classes="section"/>
+                            <ToggleButton Classes="key" Content="GAIN" IsChecked="{Binding RotaryGain}" BorderBrush="{StaticResource LedWhite}"/>
+                            <ToggleButton Classes="key" Content="PAN" IsChecked="{Binding RotaryPan}" BorderBrush="{StaticResource LedWhite}"/>
+                        </StackPanel>
+                    </c:Plate>
+
+                    <c:Plate Grid.Column="1" Padding="6,10,6,6" Tone="#1C1D20">
+                        <ItemsControl ItemsSource="{Binding Slots}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:SlotVM">
+                                    <Grid c:Fader.Slot="{Binding Index}" RowDefinitions="*,Auto">
+                                        <!-- engraved strip divider -->
+                                        <Rectangle Grid.RowSpan="2" Width="1" HorizontalAlignment="Right" Margin="0,0,1,0" Fill="#0C0D0E"/>
+                                        <Rectangle Grid.RowSpan="2" Width="1" HorizontalAlignment="Right" Fill="#3A3D42"/>
+                                        <ContentControl Content="{Binding Channel}" ContentTemplate="{StaticResource ChannelStrip}" Focusable="False" Margin="0,0,2,0"
+                                                        IsVisible="{Binding Channel, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource EmptyStrip}" Focusable="False" Margin="0,0,2,0"
+                                                        IsVisible="{Binding Channel, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                        <!-- silkscreened strip number -->
+                                        <TextBlock Grid.Row="1" Text="{Binding Number}" HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="15" FontWeight="SemiBold" Foreground="#C9CDD2"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </c:Plate>
+                </Grid>
+
+                <!-- ===== master section ===== -->
+                <c:Plate Grid.Column="1" Grid.RowSpan="2" Margin="10,0,0,0" Padding="16,16,16,12" Width="300" Tone="#1C1D20">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+                        <TextBlock Text="MIX METERS" Classes="section"/>
+                        <ItemsControl Grid.Row="1" ItemsSource="{Binding Buses}" Height="170">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:BusVM">
+                                    <Grid Margin="4,0" RowDefinitions="*,Auto">
+                                        <c:LedMeter LevelL="{Binding LevelL}" LevelR="{Binding LevelR}" Width="14" HorizontalAlignment="Center"/>
+                                        <TextBlock Grid.Row="1" Text="{Binding Label}" Classes="silk" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                            <TextBlock Text="MIX" Classes="section"/>
+                            <ItemsControl ItemsSource="{Binding Buses}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:BusVM">
+                                        <Button Classes="key" Classes.on="{Binding IsMaster}" BorderBrush="{StaticResource LedWhite}" Height="34" Click="MixKey_Click" ToolTip.Tip="{Binding Name}">
+                                            <TextBlock Text="{Binding Label}" FontSize="11"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ToggleButton Classes="key" Content="SENDS ON FADER" Height="30" Margin="1.5,6,1.5,0" IsChecked="{Binding SendsOnFader}" BorderBrush="{StaticResource LedAmber}"
+                                          ToolTip.Tip="Die Kanal-Fader zeigen den Send-Pegel auf den gewählten Mix"/>
+                        </StackPanel>
+
+                        <Border Grid.Row="3" Height="1" Background="{StaticResource Line}" Margin="0,12"/>
+
+                        <Grid Grid.Row="4" DataContext="{Binding Master}" ColumnDefinitions="*,86">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="MASTER" Classes="section"/>
+                                <Border Classes="lcd" Padding="6,4" Background="#1A1C1F">
+                                    <StackPanel>
+                                        <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding Label}"/>
+                                        <TextBlock FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock FontSize="10" Text="{Binding DeviceShort}" Foreground="#8E949B" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DeviceShort}" Margin="0,2,0,0"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                            <Ellipse Classes="status" Classes.ok="{Binding Running}" VerticalAlignment="Center"/>
+                                            <TextBlock FontSize="10" Foreground="#8E949B" Margin="5,0,0,0" Text="{Binding Status}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Button Classes="key" Classes.on="{Binding IsSelected}" BorderBrush="{StaticResource LedBlue}" Content="SEL" Height="30" Margin="0,8,0,0" Click="MasterSel_Click"
+                                        ToolTip.Tip="Mix im Bildschirm öffnen (Ausgabegerät, Sends)"/>
+                                <ToggleButton Classes="key" Content="LIMITER" Height="30" Margin="0,3,0,0" IsChecked="{Binding Limiter}" BorderBrush="{StaticResource LedGreen}"/>
+                                <ToggleButton Classes="key" Content="MUTE" Height="30" Margin="0,3,0,0" IsChecked="{Binding Mute}" BorderBrush="{StaticResource LedRed}"/>
+                            </StackPanel>
+                            <Grid Grid.Column="1" RowDefinitions="*,Auto" ColumnDefinitions="16,*">
+                                <c:LedMeter LevelL="{Binding LevelL}" LevelR="{Binding LevelR}" Margin="0,14,0,14"/>
+                                <c:Fader Grid.Column="1" Value="{Binding Fader}" CapColor="#9A2E28" LineColor="#F2F4F6"/>
+                                <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="lcd" Height="20" Margin="0,4,0,0">
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="#C9CDD2"
+                                               Text="{Binding Fader, Converter={x:Static local:FormatConverter.Instance}, ConverterParameter=db}"/>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </c:Plate>
+            </Grid>
+
+            <!-- front armrest -->
+            <Grid Grid.Row="2">
+                <Border CornerRadius="0,0,6,6" BorderBrush="#000" BorderThickness="0,1,0,0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Color="#2E3034" Offset="0"/>
+                            <GradientStop Color="#1C1D20" Offset="0.12"/>
+                            <GradientStop Color="#131416" Offset="0.45"/>
+                            <GradientStop Color="#0A0A0B" Offset="0.85"/>
+                            <GradientStop Color="#050505" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Rectangle IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                            <GradientStop Color="#00FFFFFF" Offset="0.08"/>
+                            <GradientStop Color="#0CFFFFFF" Offset="0.2"/>
+                            <GradientStop Color="#05FFFFFF" Offset="0.35"/>
+                            <GradientStop Color="#0AFFFFFF" Offset="0.5"/>
+                            <GradientStop Color="#02FFFFFF" Offset="0.7"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.78"/>
+                            <GradientStop Color="#0CFFFFFF" Offset="0.9"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.97"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle IsHitTestVisible="False" Fill="{x:Static c:WearBrushes.Scratches}" Opacity="0.45"/>
+                <Rectangle IsHitTestVisible="False" Height="1.5" VerticalAlignment="Top" Margin="40,3,40,0">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                            <GradientStop Color="#00FFE2B8" Offset="0"/>
+                            <GradientStop Color="#40FFE2B8" Offset="0.3"/>
+                            <GradientStop Color="#90FFEED6" Offset="0.5"/>
+                            <GradientStop Color="#40FFE2B8" Offset="0.7"/>
+                            <GradientStop Color="#00FFE2B8" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Grid>
+
+            <!-- end cheeks -->
+            <c:Plate Grid.Row="1" HorizontalAlignment="Left" Width="12" Tone="#121315" Screws="False" Radius="0" Margin="-1,0,0,0"/>
+            <c:Plate Grid.Row="1" HorizontalAlignment="Right" Width="12" Tone="#121315" Screws="False" Radius="0" Margin="0,0,-1,0"/>
+        </Grid>
+    </Border>
+
+    <!-- resize edges (the window has no system frame) -->
+    <Border Name="ResizeN" Height="5" VerticalAlignment="Top" Background="Transparent" Cursor="TopSide" Tag="North" PointerPressed="Resize_PointerPressed"/>
+    <Border Name="ResizeS" Height="5" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomSide" Tag="South" PointerPressed="Resize_PointerPressed"/>
+    <Border Name="ResizeW" Width="5" HorizontalAlignment="Left" Background="Transparent" Cursor="LeftSide" Tag="West" PointerPressed="Resize_PointerPressed"/>
+    <Border Name="ResizeE" Width="5" HorizontalAlignment="Right" Background="Transparent" Cursor="RightSide" Tag="East" PointerPressed="Resize_PointerPressed"/>
+    <Border Name="ResizeSE" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" Tag="SouthEast" PointerPressed="Resize_PointerPressed"/>
+    <Border Name="ResizeSW" Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" Tag="SouthWest" PointerPressed="Resize_PointerPressed"/>
+    </Panel>
+</Window>

@@ -24,7 +24,7 @@ public static class SelfTest
                     try { sb.AppendLine($"default {flow}/{role}: {en.GetDefaultAudioEndpoint(flow, role).FriendlyName}"); } catch { }
             }
             var apps = AppSessions.List();
-            sb.AppendLine("Audio apps: " + string.Join(", ", apps.Select(a => a.ProcessName + " (" + a.Title + ")")));
+            sb.AppendLine("Audio apps: " + string.Join(", ", apps.Select(a => a.Id + " (" + a.Title + ")")));
 
             using var engine = new MixEngine();
             // what a running MixDesk sends into VB-CABLE (= what Discord hears)
@@ -41,7 +41,7 @@ public static class SelfTest
             var desk = engine.AddChannel(); desk.SetSource(SourceKind.Loopback, Devices.DefaultId);
             var all = engine.AddChannel(); all.SetSource(SourceKind.AllAppsExceptSelf, "");
             InputChannel? app = null;
-            if (apps.Count > 0) { app = engine.AddChannel(); app.SetSource(SourceKind.App, apps[0].ProcessName); }
+            if (apps.Count > 0) { app = engine.AddChannel(); app.SetSource(SourceKind.App, apps[0].Id); }
             float pm = 0, pd = 0, pa = 0, pp = 0;
             for (int i = 0; i < 30; i++)
             {
@@ -51,7 +51,7 @@ public static class SelfTest
             sb.AppendLine($"mic: {mic.SourceStatus} peak {Db.ToDb(pm):0.0} dB");
             sb.AppendLine($"default loopback: {desk.SourceStatus} peak {Db.ToDb(pd):0.0} dB");
             sb.AppendLine($"all apps except self: {all.SourceStatus} peak {Db.ToDb(pa):0.0} dB");
-            if (app != null) sb.AppendLine($"app {apps[0].ProcessName}: {app.SourceStatus} peak {Db.ToDb(pp):0.0} dB");
+            if (app != null) sb.AppendLine($"app {apps[0].Id}: {app.SourceStatus} peak {Db.ToDb(pp):0.0} dB");
 
             // render path: open default output with a silent bus
             engine.Buses[0].SetDevice(Devices.DefaultId);

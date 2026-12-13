@@ -7,7 +7,6 @@ using System.Linq;
 using System.Windows.Threading;
 #endif
 using MixDesk.Audio;
-using NAudio.CoreAudioApi;
 
 namespace MixDesk.ViewModels;
 
@@ -22,7 +21,7 @@ public sealed class MainVM : Observable, IDisposable
     public IReadOnlyList<string> Palette => ChannelVM.Palette;
 
     public static readonly DeviceInfo NoDevice = new("", "— nicht belegt —");
-    public static readonly DeviceInfo DefaultDevice = new(Devices.DefaultId, "Windows-Standardausgabe");
+    public static readonly DeviceInfo DefaultDevice = new(AudioBackend.DefaultId, AudioBackend.Current.SystemName + "-Standardausgabe");
 
     AppState state;
 #if WPF
@@ -96,22 +95,23 @@ public sealed class MainVM : Observable, IDisposable
     /// </summary>
     public void UpdateAppRouting()
     {
-        if (!routingReady || ReadOnly || !AppRouting.Supported) return;
+        var backend = AudioBackend.Current;
+        if (!routingReady || ReadOnly || !backend.SupportsAppRouting) return;
         var want = Channels.Where(c => c.InDesk && c.Source?.Kind == SourceKind.App && !string.IsNullOrEmpty(c.Source.Id))
                            .Select(c => c.Source!.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        DeviceInfo? sink = null;
+        bool sinkOk = false;
         if (want.Count > 0)
         {
             var used = Buses.Where(b => b.Device != null).Select(b => b.Device!.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            sink = AppRouting.FindSilentSink(id => used.Contains(id));
-            AppSinkName = sink?.Name ?? "kein stummes Gerät gefunden (Voicemeeter oder Steam Streaming Speakers)";
+            sinkOk = backend.PrepareSilentSink(used, out var label);
+            AppSinkName = label;
         }
         else AppSinkName = "";
         foreach (var name in want)
-            if (sink != null) { AppRouting.SetAppOutput(name, sink.Id); redirected.Add(name); }
+            if (sinkOk) { backend.TakeOverApp(name); redirected.Add(name); }
         foreach (var name in redirected.Where(n => !want.Contains(n)).ToList())
         {
-            AppRouting.SetAppOutput(name, null);
+            backend.ReleaseApp(name);
             redirected.Remove(name);
         }
         var list = redirected.OrderBy(n => n).ToList();
@@ -125,7 +125,7 @@ public sealed class MainVM : Observable, IDisposable
 #if WPF
         routeTimer?.Stop();
 #endif
-        foreach (var name in redirected) AppRouting.SetAppOutput(name, null);
+        foreach (var name in redirected) AudioBackend.Current.ReleaseApp(name);
         redirected.Clear();
         state.RedirectedApps = new();
     }
@@ -136,17 +136,19 @@ public sealed class MainVM : Observable, IDisposable
     {
         var keep = Channels.Select(c => c.Source).Where(s => s != null).ToList();
         var list = new List<SourceOption> { new(SourceKind.None, "", "— kein Eingang —", "—") };
-        list.Add(new(SourceKind.Capture, Devices.DefaultId, "Mikrofon: Windows-Standard", "Std-Mikro"));
-        foreach (var d in Devices.List(DataFlow.Capture)) list.Add(new(SourceKind.Capture, d.Id, "Eingang: " + d.Name, Short(d.Name)));
-        if (ProcessLoopback.Supported) list.Add(new(SourceKind.AllAppsExceptSelf, "", "PC-Sound: alle Apps außer MixDesk", "PC-Sound"));
-        foreach (var a in AppSessions.List()) list.Add(new(SourceKind.App, a.ProcessName, "App: " + a.Title, a.Title.Length > 14 ? a.Title[..14] : a.Title));
-        list.Add(new(SourceKind.Loopback, Devices.DefaultId, "Loopback: Windows-Standardausgabe", "Loopback"));
-        foreach (var d in Devices.List(DataFlow.Render)) list.Add(new(SourceKind.Loopback, d.Id, "Loopback: " + d.Name, "LB " + Short(d.Name)));
+        var backend = AudioBackend.Current;
+        string sys = backend.SystemName;
+        list.Add(new(SourceKind.Capture, AudioBackend.DefaultId, "Mikrofon: " + sys + "-Standard", "Std-Mikro"));
+        foreach (var d in backend.ListDevices(Flow.Capture)) list.Add(new(SourceKind.Capture, d.Id, "Eingang: " + d.Name, Short(d.Name)));
+        if (backend.SupportsAllApps) list.Add(new(SourceKind.AllAppsExceptSelf, "", backend.AllAppsLabel, "PC-Sound"));
+        foreach (var a in backend.ListApps()) list.Add(new(SourceKind.App, a.Id, "App: " + a.Title, a.Title.Length > 14 ? a.Title[..14] : a.Title));
+        list.Add(new(SourceKind.Loopback, AudioBackend.DefaultId, "Loopback: " + sys + "-Standardausgabe", "Loopback"));
+        foreach (var d in backend.ListDevices(Flow.Render)) list.Add(new(SourceKind.Loopback, d.Id, "Loopback: " + d.Name, "LB " + Short(d.Name)));
         foreach (var k in keep) if (!list.Contains(k!)) list.Add(k!);
         Sync(SourceOptions, list);
 
         var outs = new List<DeviceInfo> { NoDevice, DefaultDevice };
-        outs.AddRange(Devices.List(DataFlow.Render));
+        outs.AddRange(AudioBackend.Current.ListDevices(Flow.Render));
         foreach (var b in Buses) if (b.Device != null && !outs.Contains(b.Device)) outs.Add(b.Device);
         Sync(OutputDevices, outs);
     }
@@ -350,17 +352,11 @@ public sealed class MainVM : Observable, IDisposable
     /// </summary>
     void BuildDefaults()
     {
-        string? mic = Devices.FindByName(DataFlow.Capture, "RØDE", "RODE", "Rode");
-        string? phones = Devices.FindByName(DataFlow.Render, "Kopfhörer (RØDE", "Kopfhörer", "Headphones");
-        string? cable = Devices.FindByName(DataFlow.Render, "CABLE Input");
-        string? main = null;
-        try
-        {
-            using var en = new MMDeviceEnumerator();
-            using var d = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            if (!d.FriendlyName.Contains("CABLE", StringComparison.OrdinalIgnoreCase)) main = d.ID;
-        }
-        catch { }
+        var backend = AudioBackend.Current;
+        string? mic = backend.FindDevice(Flow.Capture, "RØDE", "RODE", "Rode");
+        string? phones = backend.FindDevice(Flow.Render, "Kopfhörer (RØDE", "Kopfhörer", "Headphones");
+        string? cable = backend.StreamDeviceId();
+        string? main = backend.DefaultRenderDeviceId();
 
         for (int i = 0; i < Buses.Count; i++) { Buses[i].Apply(new BusState { Name = MixEngine.DefaultBusNames[i] }, false); Buses[i].Device = NoDevice; }
         Buses[0].Device = main != null ? FindOrAddDevice(main) : DefaultDevice;
@@ -370,17 +366,16 @@ public sealed class MainVM : Observable, IDisposable
         List<SendState> Sends(params int[] on) => Buses.Select(b => new SendState { On = on.Contains(b.Index) }).ToList();
         AddChannel(new ChannelState
         {
-            Name = "Mikro", Color = "#E0463E", SourceKind = SourceKind.Capture, SourceId = mic ?? Devices.DefaultId,
+            Name = "Mikro", Color = "#E0463E", SourceKind = SourceKind.Capture, SourceId = mic ?? AudioBackend.DefaultId,
             HpfOn = true, HpfFreq = 90, CompOn = true, CompThr = -20, CompRatio = 3, CompMakeup = 3, Bands = DefaultBands(), Sends = Sends(MixEngine.StreamBus),
         });
         AddChannel(new ChannelState
         {
-            Name = "PC-Sound", Color = "#3FB8C9", SourceKind = ProcessLoopback.Supported ? SourceKind.AllAppsExceptSelf : SourceKind.None,
+            Name = "PC-Sound", Color = "#3FB8C9", SourceKind = backend.SupportsAllApps ? SourceKind.AllAppsExceptSelf : SourceKind.None,
             Bands = DefaultBands(), Sends = Sends(), Fader = -6,
         });
-        AddChannel(new ChannelState { Name = "Discord", Color = "#3D7BE0", SourceKind = SourceKind.App, SourceId = "Discord", Bands = DefaultBands(), Sends = Sends() });
-        AddChannel(new ChannelState { Name = "TeamSpeak", Color = "#B05FD6", SourceKind = SourceKind.App, SourceId = "ts3client_win64", Bands = DefaultBands(), Sends = Sends() });
-        AddChannel(new ChannelState { Name = "Spotify", Color = "#4FBF5A", SourceKind = SourceKind.App, SourceId = "Spotify", Bands = DefaultBands(), Sends = Sends(), Fader = -10 });
+        foreach (var (name, app, color, fader) in backend.DefaultApps)
+            AddChannel(new ChannelState { Name = name, Color = color, SourceKind = SourceKind.App, SourceId = app, Bands = DefaultBands(), Sends = Sends(), Fader = fader });
     }
     void ApplyState(List<ChannelState> chans, List<BusState> buses, bool withDevices)
     {
@@ -412,9 +407,10 @@ public sealed class MainVM : Observable, IDisposable
     }
     public bool ShowOverview { get => screenPage == "overview"; set => ScreenPage = value ? "overview" : "channel"; }
 
-    public string CableStatus => Devices.FindByName(DataFlow.Render, "CABLE Input") != null
-        ? "VB-CABLE gefunden ✓ – auf dem Ausgang STR als Gerät gewählt, in Discord/OBS „CABLE Output“ als Mikrofon."
-        : "VB-CABLE nicht installiert – kostenlos bei vb-audio.com, danach „Geräte neu einlesen“.";
+    public string CableStatus => AudioBackend.Current.StreamStatus;
+    public string StreamHint => AudioBackend.Current.StreamHint;
+    public string AutostartLabel => AudioBackend.Current.AutostartLabel;
+    public string InfoText => "MixDesk MD-48 · 48 kHz · Einstellungen in " + AudioBackend.Current.SettingsLocation + " · Szenen speichern alles außer den Geräten.";
 
     object? selected;
     public object? Selected
@@ -474,8 +470,8 @@ public sealed class MainVM : Observable, IDisposable
 
     public bool StartWithWindows
     {
-        get { try { return Autostart.Enabled; } catch { return false; } }
-        set { try { Autostart.Enabled = value; } catch { } Raise(); }
+        get { try { return AudioBackend.Current.AutostartEnabled; } catch { return false; } }
+        set { try { AudioBackend.Current.AutostartEnabled = value; } catch { } Raise(); }
     }
     public bool CloseToTray { get => state.CloseToTray; set { state.CloseToTray = value; Raise(); Save(); } }
     public int LatencyMs
