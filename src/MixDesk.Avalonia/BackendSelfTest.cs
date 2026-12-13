@@ -99,7 +99,7 @@ internal static class BackendSelfTest
                 if (player != null)
                 {
                     AppInfo? app = null;
-                    for (int i = 0; i < 50 && app == null; i++) { Thread.Sleep(100); app = backend.ListApps().FirstOrDefault(a => a.Id.Contains("paplay", StringComparison.OrdinalIgnoreCase)); }
+                    for (int i = 0; i < 50 && app == null; i++) { Thread.Sleep(100); app = backend.ListApps().FirstOrDefault(IsPlayer); }
                     sb.AppendLine("apps: " + string.Join(" | ", backend.ListApps().Select(a => a.Title + " <" + a.Id + ">")));
                     Check("app stream listed", app != null, app?.Id ?? "");
                     if (app != null)
@@ -145,6 +145,9 @@ internal static class BackendSelfTest
             return failed == 0 ? 0 : 1;
         }
     }
+
+    // paplay is a link to pacat: the stream's binary is "pacat", its application name "paplay"
+    static bool IsPlayer(AppInfo a) => a.Id is "pacat" or "paplay" || a.Title.Contains("paplay", StringComparison.OrdinalIgnoreCase);
 
     static double Peak(InputChannel ch, int ms)
     {
