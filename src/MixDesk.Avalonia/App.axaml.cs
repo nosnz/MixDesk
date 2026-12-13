@@ -105,7 +105,7 @@ public partial class App : Application
         quitting = true;
         pump?.Stop();
         try { vm?.Dispose(); } catch { }
-        if (!MainVM.ReadOnly) AudioBackend.Current.Shutdown();
+        AudioBackend.Current.Shutdown(); // removes only what this run created
         if (tray != null) tray.IsVisible = false;
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desk) desk.Shutdown();
     }

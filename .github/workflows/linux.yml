@@ -61,6 +61,7 @@ jobs:
           else
             sudo apt-get install -y -q pulseaudio pulseaudio-utils
           fi
+          sudo apt-get install -y -q xvfb xauth
       - name: Run the backend self-test
         run: |
           tar -xzf dist/MixDesk-*-linux-x64.tar.gz
@@ -78,13 +79,20 @@ jobs:
           pactl set-default-sink ci_speakers
           sleep 1
           ./MixDesk/MixDesk --selftest selftest-$1.txt
+          st=$?
+          # the console window itself on X11: rendered to a picture and closed again
+          HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1920x1080x24" ./MixDesk/MixDesk --shot shot-$1.png
+          test -s shot-$1.png || st=1
+          exit $st
           EOF
           dbus-run-session -- bash run.sh "${{ matrix.server }}"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: selftest-${{ matrix.server }}
-          path: selftest-*.txt
+          path: |
+            selftest-*.txt
+            shot-*.png
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
